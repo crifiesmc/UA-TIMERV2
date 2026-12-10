@@ -400,7 +400,6 @@ public class MainActivity extends Activity {
         right.addView(label("UA Timer stores solves on this device. Keep the screen awake while timing.", 10, C_MUTED, false));
         Button customizeButton = button("Customize UI", () -> showUiCustomizationDialog());
         right.addView(customizeButton, new LinearLayout.LayoutParams(-1, dp(44)));
-        registerUiPart("customize_button", "Customize UI button", customizeButton);
         navBar(0);
         applySavedUiLayout();
     }
@@ -413,10 +412,10 @@ public class MainActivity extends Activity {
             if (!uiMoveMode) return false;
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    v.setTag(R.id.custom, new float[]{event.getRawX(), event.getRawY(), v.getTranslationX(), v.getTranslationY()});
+                    v.setTag(new float[]{event.getRawX(), event.getRawY(), v.getTranslationX(), v.getTranslationY()});
                     return true;
                 case MotionEvent.ACTION_MOVE:
-                    Object tag = v.getTag(R.id.custom);
+                    Object tag = v.getTag();
                     if (tag instanceof float[]) {
                         float[] a = (float[]) tag;
                         float tx = a[2] + event.getRawX() - a[0];
@@ -478,7 +477,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    private boolean isUiPlacementValid(View candidate, float tx, float ty, float sx, float sy) {
+    private boolean isViewAncestor(View possibleAncestor, View child) {\n        ViewParent parent = child.getParent();\n        while (parent instanceof View) { if (parent == possibleAncestor) return true; parent = parent.getParent(); }\n        return false;\n    }\n\n    private boolean isUiPlacementValid(View candidate, float tx, float ty, float sx, float sy) {
         if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) return true;
         int[] loc = new int[2], rootLoc = new int[2];
         candidate.getLocationOnScreen(loc); root.getLocationOnScreen(rootLoc);
@@ -489,6 +488,7 @@ public class MainActivity extends Activity {
         if (left < 0 || top < 0 || right > root.getWidth() || bottom > root.getHeight()) return false;
         for (View other : customizableViews.values()) {
             if (other == null || other == candidate || other.getVisibility() != View.VISIBLE || other.getWidth() <= 0) continue;
+            if (isViewAncestor(candidate, other) || isViewAncestor(other, candidate)) continue;
             int[] ol = new int[2]; other.getLocationOnScreen(ol);
             float l = ol[0] - rootLoc[0], t = ol[1] - rootLoc[1];
             float r = l + other.getWidth() * other.getScaleX(), b = t + other.getHeight() * other.getScaleY();
