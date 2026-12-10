@@ -56,7 +56,7 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='com.uatimer.app' versionCode='2' versionName='2.0.0'"
+          echo "$BADGING" | grep -F "package: name='com.uatimer.app' versionCode='3' versionName='UA-2.0.2 UI custom update'"
           echo "$BADGING" | head -n 1
           unzip -p "$APK" assets/algorithms.csv | awk -F'|' '
             $1 == "F2L" { f++ }
@@ -72,7 +72,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: UA-TIMERV2-2.0.0-debug
+          name: UA-TIMERV2-UA-2.0.2-UI-custom-update
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
