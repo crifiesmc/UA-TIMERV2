@@ -1287,31 +1287,25 @@ public class MainActivity extends Activity {
             ArrayList<FacePoly> faces = new ArrayList<>();
             for (Cubie cubie : model.cubies) {
                 for (Sticker sticker : cubie.stickers) {
-                    float[] center = {cubie.x + sticker.nx * 0.505f, cubie.y + sticker.ny * 0.505f, cubie.z + sticker.nz * 0.505f};
+                    float[] bodyCenter = {cubie.x + sticker.nx * 0.500f, cubie.y + sticker.ny * 0.500f, cubie.z + sticker.nz * 0.500f};
+                    float[] stickerCenter = {cubie.x + sticker.nx * 0.507f, cubie.y + sticker.ny * 0.507f, cubie.z + sticker.nz * 0.507f};
                     float[] u, v;
                     if (sticker.nx != 0) { u = new float[]{0, 1, 0}; v = new float[]{0, 0, 1}; }
                     else if (sticker.ny != 0) { u = new float[]{1, 0, 0}; v = new float[]{0, 0, 1}; }
                     else { u = new float[]{1, 0, 0}; v = new float[]{0, 1, 0}; }
-                    float[][] corners = new float[4][3];
-                    int[][] signs = {{-1,-1},{1,-1},{1,1},{-1,1}};
-                    for (int k = 0; k < 4; k++) {
-                        // Near edge-to-edge stickers create the look of one assembled physical cube.
-                        corners[k][0] = center[0] + (u[0] * signs[k][0] + v[0] * signs[k][1]) * 0.485f;
-                        corners[k][1] = center[1] + (u[1] * signs[k][0] + v[1] * signs[k][1]) * 0.485f;
-                        corners[k][2] = center[2] + (u[2] * signs[k][0] + v[2] * signs[k][1]) * 0.485f;
-                    }
+                    float[][] bodyCorners = faceCorners(bodyCenter, u, v, 0.500f);
+                    float[][] stickerCorners = faceCorners(stickerCenter, u, v, 0.445f);
                     int layerCoordinate = activeAxis == 0 ? cubie.x : (activeAxis == 1 ? cubie.y : cubie.z);
                     boolean turning = frameTask != null && (activeAll || layerCoordinate == activeLayer || (activeWide && layerCoordinate == 0)) && Math.abs(activeAngle) > 0.0001f;
-                    if (turning) for (int k = 0; k < 4; k++) corners[k] = rotateAnimated(corners[k], activeAxis, activeAngle);
-                    FacePoly face = new FacePoly();
-                    face.color = (!f2lVisualization || isF2LTargetCubie(cubie)) ? sticker.color : 0xFF080B10;
-                    face.active = turning; face.points = new float[4][2];
-                    float zsum = 0;
-                    for (int k = 0; k < 4; k++) {
-                        float[] p = project(corners[k][0], corners[k][1], corners[k][2], w, h);
-                        face.points[k] = new float[]{p[0], p[1]}; zsum += p[2];
+                    if (turning) {
+                        for (int k = 0; k < 4; k++) {
+                            bodyCorners[k] = rotateAnimated(bodyCorners[k], activeAxis, activeAngle);
+                            stickerCorners[k] = rotateAnimated(stickerCorners[k], activeAxis, activeAngle);
+                        }
                     }
-                    face.depth = zsum / 4f; faces.add(face);
+                    addFacePoly(faces, bodyCorners, 0xFF080B10, turning, w, h);
+                    int stickerColor = (!f2lVisualization || isF2LTargetCubie(cubie)) ? sticker.color : 0xFF080B10;
+                    addFacePoly(faces, stickerCorners, stickerColor, turning, w, h);
                 }
             }
             Collections.sort(faces, (a, b) -> Float.compare(b.depth, a.depth));
@@ -1324,6 +1318,30 @@ public class MainActivity extends Activity {
                 paint.setStyle(Paint.Style.FILL); paint.setColor(f.color); canvas.drawPath(path, paint);
                 paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(f.active ? 3.5f : 2.3f)); paint.setColor(f.active ? accent : 0xFF101820); canvas.drawPath(path, paint);
             }
+        }
+
+        private float[][] faceCorners(float[] center, float[] u, float[] v, float half) {
+            int[][] signs = {{-1,-1},{1,-1},{1,1},{-1,1}};
+            float[][] corners = new float[4][3];
+            for (int k = 0; k < 4; k++) {
+                corners[k][0] = center[0] + (u[0] * signs[k][0] + v[0] * signs[k][1]) * half;
+                corners[k][1] = center[1] + (u[1] * signs[k][0] + v[1] * signs[k][1]) * half;
+                corners[k][2] = center[2] + (u[2] * signs[k][0] + v[2] * signs[k][1]) * half;
+            }
+            return corners;
+        }
+
+        private void addFacePoly(ArrayList<FacePoly> faces, float[][] corners, int color, boolean turning, float w, float h) {
+            FacePoly face = new FacePoly();
+            face.color = color; face.active = turning; face.points = new float[4][2];
+            float zsum = 0;
+            for (int k = 0; k < 4; k++) {
+                float[] p = project(corners[k][0], corners[k][1], corners[k][2], w, h);
+                face.points[k] = new float[]{p[0], p[1]};
+                zsum += p[2];
+            }
+            face.depth = zsum / 4f;
+            faces.add(face);
         }
 
         private boolean isF2LTargetCubie(Cubie cubie) {
