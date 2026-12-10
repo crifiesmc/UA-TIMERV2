@@ -97,6 +97,7 @@ public class MainActivity extends Activity {
     private int accent = C_ACCENT;
     private int selectedBackground = 0;
     private int algorithmTab = 0;
+    private String expandedAlgorithmKey = "";
     private String searchQuery = "";
     private int lastScreen = 0;
     private boolean replaying = false;
@@ -639,44 +640,12 @@ public class MainActivity extends Activity {
                 TextView alg = label(a.main, 14, accent, true); alg.setPadding(0, dp(5), 0, dp(3));
                 card.addView(alg);
                 if (!a.alt.isEmpty() && !a.alt.equals(a.main)) card.addView(label("Alternative: " + a.alt, 11, C_MUTED, false));
-                LinearLayout playback = row();
-                playback.addView(button("▶ Step through moves", () -> {
-                    boolean landscapeDialog = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-                    LinearLayout demo = landscapeDialog ? row() : column();
-                    LinearLayout visual = column();
-                    LinearLayout controls = column();
-                    CubeView demoCube = new CubeView(this);
-                    demoCube.setAlgorithmType(a.type);
-                    demoCube.setMoves("");
-                    visual.addView(demoCube, new LinearLayout.LayoutParams(-1, dp(landscapeDialog ? 220 : 210)));
-                    visual.addView(label(a.type.equals("F2L") ? "F2L: Blue, Red, Yellow and White target pieces stay colored; other pieces are black." : "OLL: fully colored, assembled cube.", 10, C_MUTED, false));
-                    controls.addView(label("Move sequence: " + a.main, 12, C_ACCENT, true));
-                    TextView speedLabel = label("Playback speed · 1×", 10, C_MUTED, false); controls.addView(speedLabel);
-                    SeekBar speed = new SeekBar(this); speed.setMax(4); speed.setProgress(2); controls.addView(speed);
-                    LinearLayout demoControls = landscapeDialog ? column() : row();
-                    demoControls.addView(button("Play / replay", () -> demoCube.replayAlgorithm(a.main)), new LinearLayout.LayoutParams(landscapeDialog ? -1 : 0, dp(42), landscapeDialog ? 0 : 1));
-                    demoControls.addView(button("Pause / resume", () -> demoCube.togglePause()), new LinearLayout.LayoutParams(landscapeDialog ? -1 : 0, dp(42), landscapeDialog ? 0 : 1));
-                    controls.addView(demoControls);
-                    if (landscapeDialog) {
-                        demo.addView(visual, new LinearLayout.LayoutParams(0, -2, 1.05f));
-                        demo.addView(controls, new LinearLayout.LayoutParams(0, -2, 0.95f));
-                    } else {
-                        demo.addView(visual); demo.addView(controls);
-                    }
-                    speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                        @Override public void onProgressChanged(SeekBar b, int value, boolean user) { String[] names = {"0.5×", "0.75×", "1×", "1.5×", "2×"}; speedLabel.setText("Playback speed · " + names[value]); demoCube.setPlaybackSpeed(value); }
-                        @Override public void onStartTrackingTouch(SeekBar b) {}
-                        @Override public void onStopTrackingTouch(SeekBar b) {}
-                    });
-                    android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this).setTitle(a.type + " " + a.id + " · " + a.name)
-                            .setView(demo).setPositiveButton("Close", null).create();
-                    dialog.setOnShowListener(ignored -> {
-                        if (landscapeDialog) dialog.getWindow().setLayout(getResources().getDisplayMetrics().widthPixels - dp(24), getResources().getDisplayMetrics().heightPixels - dp(36));
-                    });
-                    dialog.show();
-                    if (landscapeDialog) dialog.getWindow().setLayout(getResources().getDisplayMetrics().widthPixels - dp(24), getResources().getDisplayMetrics().heightPixels - dp(36));
-                }), new LinearLayout.LayoutParams(0, dp(40), 1));
-                card.addView(playback);
+                boolean expanded = expandedAlgorithmKey.equals(key);
+                card.addView(button(expanded ? "Hide 3D walkthrough ▲" : "Show 3D walkthrough ▼", () -> {
+                    expandedAlgorithmKey = expandedAlgorithmKey.equals(key) ? "" : key;
+                    showAlgorithms();
+                }));
+                if (expanded) addInlineAlgorithmPlayback(card, a);
                 card.addView(label("Tap card header to favorite · Long-press to copy", 9, C_MUTED, false));
                 card.setOnClickListener(v -> {
                     if (favorites.contains(key)) favorites.remove(key); else favorites.add(key);
@@ -695,6 +664,50 @@ public class MainActivity extends Activity {
         });
         refill.run();
         navBar(2);
+    }
+
+    private void addInlineAlgorithmPlayback(LinearLayout card, Algorithm a) {
+        boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout demo = landscape ? row() : column();
+        LinearLayout visual = column();
+        LinearLayout controls = column();
+        CubeView demoCube = new CubeView(this);
+        demoCube.setAlgorithmType(a.type, a.id);
+        demoCube.setMoves("");
+        visual.addView(demoCube, new LinearLayout.LayoutParams(-1, dp(landscape ? 210 : 230)));
+        visual.addView(label(a.type.equals("F2L")
+                ? "F2L · One target corner-edge pair stays colored (Blue, Red, White/Yellow); other stickers are black."
+                : a.type + " · Fully colored, assembled cube.", 10, C_MUTED, false));
+        controls.addView(label("Move sequence · " + a.main, 12, C_ACCENT, true));
+        TextView speedLabel = label("Playback speed · 1×", 10, C_MUTED, false);
+        controls.addView(speedLabel);
+        SeekBar speed = new SeekBar(this);
+        speed.setMax(4); speed.setProgress(2); controls.addView(speed);
+        LinearLayout actions = row();
+        actions.addView(button("▶ Play / replay", () -> demoCube.replayAlgorithm(a.main)),
+                new LinearLayout.LayoutParams(0, dp(42), 1));
+        actions.addView(button("Ⅱ Pause / resume", () -> demoCube.togglePause()),
+                new LinearLayout.LayoutParams(0, dp(42), 1));
+        actions.addView(button("↺ Reset", () -> demoCube.setMoves("")),
+                new LinearLayout.LayoutParams(0, dp(42), 1));
+        controls.addView(actions);
+        speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int value, boolean user) {
+                String[] names = {"0.5×", "0.75×", "1×", "1.5×", "2×"};
+                speedLabel.setText("Playback speed · " + names[value]);
+                demoCube.setPlaybackSpeed(value);
+            }
+            @Override public void onStartTrackingTouch(SeekBar b) {}
+            @Override public void onStopTrackingTouch(SeekBar b) {}
+        });
+        if (landscape) {
+            demo.addView(visual, new LinearLayout.LayoutParams(0, -2, 1.15f));
+            demo.addView(controls, new LinearLayout.LayoutParams(0, -2, 1f));
+        } else {
+            demo.addView(visual);
+            demo.addView(controls);
+        }
+        card.addView(demo);
     }
 
     private void showLearningDialog(String title, String message) {
