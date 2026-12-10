@@ -283,7 +283,13 @@ public class MainActivity extends Activity {
         ScrollView sc = scrollArea();
         LinearLayout body = landscape ? row() : column();
         body.setGravity(Gravity.TOP);
-        sc.addView(body);
+        LinearLayout landscapePage = landscape ? column() : null;
+        if (landscape) {
+            sc.addView(landscapePage);
+            landscapePage.addView(body, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            sc.addView(body);
+        }
         LinearLayout left = column();
         LinearLayout right = landscape ? column() : body;
         if (landscape) {
@@ -344,11 +350,13 @@ public class MainActivity extends Activity {
 
         TextView instructions = label("TWO-FINGER TRIGGER · Press both pads together; no hold required", 11, C_MUTED, true);
         instructions.setGravity(Gravity.CENTER);
-        right.addView(instructions);
         triggerPad = new TriggerPadView(this);
         triggerPad.setCallbacks(() -> onTriggerArmed(), () -> onTriggerReleased());
-        right.addView(triggerPad, new LinearLayout.LayoutParams(-1, dp(landscape ? 124 : 164)));
-        addGap(right, 10);
+        if (!landscape) {
+            right.addView(instructions);
+            right.addView(triggerPad, new LinearLayout.LayoutParams(-1, dp(164)));
+            addGap(right, 10);
+        }
 
         right.addView(button("Start Solve?", () -> beginInspection()), new LinearLayout.LayoutParams(-1, dp(landscape ? 42 : 54)));
         addGap(right, 8);
@@ -357,6 +365,12 @@ public class MainActivity extends Activity {
         actions.addView(button("Reapply scramble", () -> { if (cubeView != null) cubeView.setMoves(scramble); }), new LinearLayout.LayoutParams(0, dp(48), 1));
         right.addView(actions);
         addGap(right, 8);
+        if (landscape) {
+            addGap(landscapePage, 8);
+            instructions.setPadding(dp(4), 0, dp(4), 0);
+            landscapePage.addView(instructions, new LinearLayout.LayoutParams(-1, dp(26)));
+            landscapePage.addView(triggerPad, new LinearLayout.LayoutParams(-1, dp(116)));
+        }
         if (timerState == STOPPED && !solves.isEmpty()) {
             addPenaltyControls(right, solves.get(0));
             right.addView(label("🏅 " + solveBadgeDetail(solves.get(0).millis), 15, accent, true));
@@ -1091,18 +1105,24 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
             float w = getWidth(), mid = w / 2f, hh = getHeight(); split = mid;
-            paint.setColor(0xFF182438); c.drawRoundRect(0, 0, mid - dpStatic(getContext(), 4), hh, 18, 18, paint);
-            paint.setColor(0xFF182438); c.drawRoundRect(mid + dpStatic(getContext(), 4), 0, w, hh, 18, 18, paint);
+            float padWidth = w * 0.36f;
+            float gap = dpStatic(getContext(), 8);
+            float leftRight = padWidth;
+            float rightLeft = w - padWidth;
+            paint.setColor(0xFF182438);
+            c.drawRoundRect(0, 0, leftRight - gap / 2f, hh, 18, 18, paint);
+            c.drawRoundRect(rightLeft + gap / 2f, 0, w, hh, 18, 18, paint);
             if (armed || bothDown) {
-                paint.setColor(0xFF145C54); c.drawRoundRect(0, 0, mid - dpStatic(getContext(), 4), hh, 18, 18, paint);
-                c.drawRoundRect(mid + dpStatic(getContext(), 4), 0, w, hh, 18, 18, paint);
+                paint.setColor(0xFF145C54);
+                c.drawRoundRect(0, 0, leftRight - gap / 2f, hh, 18, 18, paint);
+                c.drawRoundRect(rightLeft + gap / 2f, 0, w, hh, 18, 18, paint);
             }
             paint.setColor(C_TEXT); paint.setTextAlign(Paint.Align.CENTER); paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); paint.setTextSize(dpStatic(getContext(), 14));
-            c.drawText("LEFT PAD", mid * 0.5f, hh * 0.52f, paint);
-            c.drawText("RIGHT PAD", mid + mid * 0.5f, hh * 0.52f, paint);
+            c.drawText("LEFT PAD", leftRight * 0.5f, hh * 0.48f, paint);
+            c.drawText("RIGHT PAD", rightLeft + (w - rightLeft) * 0.5f, hh * 0.48f, paint);
             paint.setColor(C_MUTED); paint.setTextSize(dpStatic(getContext(), 9)); paint.setTypeface(Typeface.DEFAULT);
-            c.drawText("2 FINGERS", mid * 0.5f, hh * 0.75f, paint);
-            c.drawText("2 FINGERS", mid + mid * 0.5f, hh * 0.75f, paint);
+            c.drawText("2 FINGERS", leftRight * 0.5f, hh * 0.70f, paint);
+            c.drawText("2 FINGERS", rightLeft + (w - rightLeft) * 0.5f, hh * 0.70f, paint);
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
@@ -1118,7 +1138,9 @@ public class MainActivity extends Activity {
                     remainingPointers--; continue;
                 }
                 float x = event.getX(i);
-                if (x < getWidth() / 2f) left = true; else right = true;
+                float padWidth = getWidth() * 0.36f;
+                if (x <= padWidth) left = true;
+                else if (x >= getWidth() - padWidth) right = true;
             }
             boolean nowBoth = left && right;
             if (nowBoth && !bothDown) {
