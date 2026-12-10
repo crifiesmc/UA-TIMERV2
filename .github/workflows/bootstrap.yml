@@ -20,18 +20,14 @@ jobs:
       - name: Import the original Android project once
         run: |
           if [ ! -f .ua_timer_source_imported ]; then
-            curl --fail --location --retry 3 -H "Accept: application/vnd.github.raw+json" \
-              "https://api.github.com/repos/crifiesmc/UA-Timer/contents/UA-Timer-Android-Project-fixed.zip?ref=main" \
-              --output "$RUNNER_TEMP/ua-timer-source.zip"
+            base64 --decode migration/UA-Timer-Android-Project-fixed.zip.base64 > "$RUNNER_TEMP/ua-timer-source.zip"
             mkdir -p "$RUNNER_TEMP/ua-timer"
             unzip -q "$RUNNER_TEMP/ua-timer-source.zip" -d "$RUNNER_TEMP/ua-timer"
             test -d "$RUNNER_TEMP/ua-timer/uatimer"
             cp -a "$RUNNER_TEMP/ua-timer/uatimer/." .
-            curl --fail --location --retry 3 -H "Accept: application/vnd.github.raw+json" \
-              "https://api.github.com/repos/crifiesmc/UA-Timer/contents/UA-Timer-icon.jpg.base64?ref=main" \
-              --output "$RUNNER_TEMP/ua-timer-icon.jpg.base64"
             mkdir -p app/src/main/res/mipmap-nodpi
-            base64 --decode "$RUNNER_TEMP/ua-timer-icon.jpg.base64" > app/src/main/res/mipmap-nodpi/ic_launcher.jpg
+            base64 --decode migration/UA-Timer-icon.jpg.base64 > app/src/main/res/mipmap-nodpi/ic_launcher.jpg
+            rm -rf migration
             touch .ua_timer_source_imported
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
