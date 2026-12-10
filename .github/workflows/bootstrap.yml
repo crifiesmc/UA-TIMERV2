@@ -25,6 +25,8 @@ jobs:
             unzip -q "$RUNNER_TEMP/ua-timer-source.zip" -d "$RUNNER_TEMP/ua-timer"
             test -d "$RUNNER_TEMP/ua-timer/uatimer"
             cp -a "$RUNNER_TEMP/ua-timer/uatimer/." .
+            # Keep the bootstrap workflow; do not import the old workflow file.
+            rm -f .github/workflows/android-debug.yml
             mkdir -p app/src/main/res/mipmap-nodpi
             base64 --decode migration/UA-Timer-icon.jpg.base64 > app/src/main/res/mipmap-nodpi/ic_launcher.jpg
             rm -rf migration
