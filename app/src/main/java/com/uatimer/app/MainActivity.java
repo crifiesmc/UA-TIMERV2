@@ -1070,8 +1070,6 @@ public class MainActivity extends Activity {
         private Runnable armedCallback, releasedCallback;
         private boolean bothDown, armed, gestureActive;
         private float split;
-        private Runnable armTask;
-
         TriggerPadView(Context c) { super(c); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
         void setCallbacks(Runnable onArm, Runnable onRelease) { armedCallback = onArm; releasedCallback = onRelease; }
         void resetGesture() { h.removeCallbacksAndMessages(null); bothDown = false; armed = false; gestureActive = false; invalidate(); }
@@ -1086,18 +1084,17 @@ public class MainActivity extends Activity {
                 c.drawRoundRect(mid + dpStatic(getContext(), 4), 0, w, hh, 18, 18, paint);
             }
             paint.setColor(C_TEXT); paint.setTextAlign(Paint.Align.CENTER); paint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD)); paint.setTextSize(dpStatic(getContext(), 14));
-            c.drawText("LEFT TRIGGER", mid * 0.5f, hh * 0.52f, paint);
-            c.drawText("RIGHT TRIGGER", mid + mid * 0.5f, hh * 0.52f, paint);
+            c.drawText("LEFT PAD", mid * 0.5f, hh * 0.52f, paint);
+            c.drawText("RIGHT PAD", mid + mid * 0.5f, hh * 0.52f, paint);
             paint.setColor(C_MUTED); paint.setTextSize(dpStatic(getContext(), 9)); paint.setTypeface(Typeface.DEFAULT);
-            c.drawText("HOLD", mid * 0.5f, hh * 0.75f, paint);
-            c.drawText("HOLD", mid + mid * 0.5f, hh * 0.75f, paint);
+            c.drawText("2 FINGERS", mid * 0.5f, hh * 0.75f, paint);
+            c.drawText("2 FINGERS", mid + mid * 0.5f, hh * 0.75f, paint);
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
             if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                if (armTask != null) h.removeCallbacks(armTask); bothDown = false; gestureActive = false;
-                if (armed && releasedCallback != null) releasedCallback.run();
-                armed = false; invalidate(); return true;
+                bothDown = false; gestureActive = false; armed = false;
+                invalidate(); return true;
             }
             int action = event.getActionMasked();
             boolean left = false, right = false;
@@ -1112,20 +1109,13 @@ public class MainActivity extends Activity {
             boolean nowBoth = left && right;
             if (nowBoth && !bothDown) {
                 gestureActive = true;
-                armTask = () -> {
-                    if (bothDown && !armed) {
-                        armed = true; invalidate();
-                        if (armedCallback != null) armedCallback.run();
-                    }
-                };
-                h.postDelayed(armTask, 350);
+                armed = true;
+                if (armedCallback != null) armedCallback.run();
             }
-            if (!nowBoth && armTask != null) h.removeCallbacks(armTask);
             bothDown = nowBoth;
             if (gestureActive && remainingPointers <= 0) {
                 if (armed && releasedCallback != null) releasedCallback.run();
                 armed = false; gestureActive = false; bothDown = false;
-                if (armTask != null) h.removeCallbacks(armTask);
             }
             invalidate();
             return true;
