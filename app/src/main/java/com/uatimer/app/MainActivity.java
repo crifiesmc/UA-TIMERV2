@@ -478,7 +478,13 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    private boolean isViewAncestor(View possibleAncestor, View child) {\n        ViewParent parent = child.getParent();\n        while (parent instanceof View) { if (parent == possibleAncestor) return true; parent = parent.getParent(); }\n        return false;\n    }\n\n    private boolean isUiPlacementValid(View candidate, float tx, float ty, float sx, float sy) {
+    private boolean isViewAncestor(View possibleAncestor, View child) {
+        ViewParent parent = child.getParent();
+        while (parent instanceof View) { if (parent == possibleAncestor) return true; parent = parent.getParent(); }
+        return false;
+    }
+
+    private boolean isUiPlacementValid(View candidate, float tx, float ty, float sx, float sy) {
         if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) return true;
         int[] loc = new int[2], rootLoc = new int[2];
         candidate.getLocationOnScreen(loc); root.getLocationOnScreen(rootLoc);
@@ -802,12 +808,32 @@ public class MainActivity extends Activity {
         content.addView(selector); addGap(content, 8);
         LinearLayout learning = row();
         learning.addView(button("F2L guide", () -> showLearningDialog("F2L · First Two Layers",
-                "F2L solves four corner-edge pairs to complete the first two layers. Keep the cross on D and solve one pair at a time.\n\nCASE A · Pair already connected above its slot\nUse a U turn to align the pair with its slot, then insert with R U R' (right slot) or L' U' L (left slot), adjusting the setup for the slot.\n\nCASE B · Corner and edge separated in U layer\nMove the corner above its target slot, use a short trigger such as R U R' to bring the edge and corner together, then align and insert.\n\nCASE C · Corner twisted in its slot\nExtract it with a safe trigger (for example R U R'), pair it with its edge in U, then insert correctly.\n\nCASE D · Edge in the slot incorrectly\nExtract the edge with a suitable front/right trigger, pair it in U, then reinsert.\n\nUseful triggers to learn: R U R', R U' R', L' U' L, L' U L, and U R U' R'. These are building blocks, not a complete 41-case algorithm chart: exact setup moves depend on piece positions and colors. Always match the corner and edge by their side colors and preserve the solved cross.")), new LinearLayout.LayoutParams(0, dp(44), 1));
+                "F2L solves four corner-edge pairs to complete the first two layers. Keep the cross on D and solve one pair at a time.
+
+CASE A · Pair already connected above its slot
+Use a U turn to align the pair with its slot, then insert with R U R' (right slot) or L' U' L (left slot), adjusting the setup for the slot.
+
+CASE B · Corner and edge separated in U layer
+Move the corner above its target slot, use a short trigger such as R U R' to bring the edge and corner together, then align and insert.
+
+CASE C · Corner twisted in its slot
+Extract it with a safe trigger (for example R U R'), pair it with its edge in U, then insert correctly.
+
+CASE D · Edge in the slot incorrectly
+Extract the edge with a suitable front/right trigger, pair it in U, then reinsert.
+
+Useful triggers to learn: R U R', R U' R', L' U' L, L' U L, and U R U' R'. These are building blocks, not a complete 41-case algorithm chart: exact setup moves depend on piece positions and colors. Always match the corner and edge by their side colors and preserve the solved cross.")), new LinearLayout.LayoutParams(0, dp(44), 1));
         learning.addView(button("Notation quiz", () -> startNotationQuiz()), new LinearLayout.LayoutParams(0, dp(44), 1));
         content.addView(learning); addGap(content, 8);
         LinearLayout learning2 = row();
         learning2.addView(button("Notation guide", () -> showLearningDialog("Cube notation",
-                "R / L / U / D / F / B = turn Right / Left / Up / Down / Front / Back face clockwise, as viewed directly at that face.\n\nA prime (') means counter-clockwise: R'. A 2 means a half-turn: U2.\n\nx, y, z rotate the entire cube like R, U, F respectively. Lowercase r, l, u, d, f, b usually mean wide turns (two layers).\n\nThe direction is always defined from the viewpoint of the face being turned.")), new LinearLayout.LayoutParams(0, dp(44), 1));
+                "R / L / U / D / F / B = turn Right / Left / Up / Down / Front / Back face clockwise, as viewed directly at that face.
+
+A prime (') means counter-clockwise: R'. A 2 means a half-turn: U2.
+
+x, y, z rotate the entire cube like R, U, F respectively. Lowercase r, l, u, d, f, b usually mean wide turns (two layers).
+
+The direction is always defined from the viewpoint of the face being turned.")), new LinearLayout.LayoutParams(0, dp(44), 1));
         content.addView(learning2); addGap(content, 8);
         EditText search = new EditText(this);
         search.setSingleLine(true); search.setTextSize(14); search.setTextColor(C_TEXT);
@@ -1184,10 +1210,12 @@ public class MainActivity extends Activity {
     }
 
     private void exportCsv() {
-        StringBuilder csv = new StringBuilder("session,timestamp,raw_ms,penalty,display,scramble\n");
+        StringBuilder csv = new StringBuilder("session,timestamp,raw_ms,penalty,display,scramble
+");
         for (Solve s : solves) {
             csv.append(csvEscape(s.session)).append(',').append(s.when).append(',').append(s.millis).append(',')
-                    .append(s.penalty).append(',').append(csvEscape(s.display())).append(',').append(csvEscape(s.scramble)).append('\n');
+                    .append(s.penalty).append(',').append(csvEscape(s.display())).append(',').append(csvEscape(s.scramble)).append('
+');
         }
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain"); send.putExtra(Intent.EXTRA_SUBJECT, "UA Timer solves.csv");
