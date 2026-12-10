@@ -340,12 +340,12 @@ public class MainActivity extends Activity {
         right.addView(timerPanel);
         addGap(right, 10);
 
-        TextView instructions = label("DUAL TRIGGER · Hold one finger on each side for 0.35s", 11, C_MUTED, true);
+        TextView instructions = label("TWO-FINGER TRIGGER · Press both pads together; no hold required", 11, C_MUTED, true);
         instructions.setGravity(Gravity.CENTER);
         right.addView(instructions);
         triggerPad = new TriggerPadView(this);
         triggerPad.setCallbacks(() -> onTriggerArmed(), () -> onTriggerReleased());
-        right.addView(triggerPad, new LinearLayout.LayoutParams(-1, dp(94)));
+        right.addView(triggerPad, new LinearLayout.LayoutParams(-1, dp(landscape ? 124 : 164)));
         addGap(right, 10);
 
         right.addView(button("Start Solve?", () -> beginInspection()), new LinearLayout.LayoutParams(-1, dp(landscape ? 42 : 54)));
@@ -448,10 +448,10 @@ public class MainActivity extends Activity {
         inspectionStart = SystemClock.elapsedRealtime();
         if (inspectionSeconds > 0) {
             timerState = INSPECTING;
-            if (inspectionText != null) inspectionText.setText("Inspection started · hold both trigger zones when ready");
+            if (inspectionText != null) inspectionText.setText("Inspection started · press both pads together when ready");
         } else {
             timerState = READY;
-            if (inspectionText != null) inspectionText.setText("Inspection disabled · hold both trigger zones when ready");
+            if (inspectionText != null) inspectionText.setText("Inspection disabled · press both pads together when ready");
         }
         refreshClock();
     }
@@ -489,7 +489,7 @@ public class MainActivity extends Activity {
             if (inspectionSeconds <= 0) {
                 timerText.setText("0.000");
                 stateText.setText("READY · DUAL TRIGGER");
-                inspectionText.setText("Hold both trigger zones, then release to start");
+                inspectionText.setText("Press both pads together, then release to start");
             } else {
                 long showMs = remaining >= 0 ? remaining : elapsed;
                 timerText.setText(String.format(Locale.US, "%d.%d", showMs / 1000L, (showMs % 1000L) / 100L));
@@ -499,7 +499,7 @@ public class MainActivity extends Activity {
                     stateText.setText("INSPECTION");
                 }
                 if (remaining <= 0) inspectionText.setText("Inspection overrun · +2 after " + inspectionSeconds + "s · DNF after " + (inspectionSeconds + 2) + "s");
-                else inspectionText.setText("Hold two fingers until the pads turn green, then release");
+                else inspectionText.setText("Press both pads together, then release to start");
                 if (remaining < 10_000L) {
                     flashOn = ((now / 300L) % 2L) == 0;
                     timerText.setTextColor(flashOn ? C_RED : C_TEXT);
@@ -512,7 +512,7 @@ public class MainActivity extends Activity {
             long ms = Math.max(0, (SystemClock.elapsedRealtimeNanos() - solveStart) / 1_000_000L);
             timerText.setText(formatTime(ms));
             timerText.setTextColor(C_TEXT);
-            stateText.setText("SOLVING · HOLD BOTH TO STOP"); stateText.setTextColor(accent);
+            stateText.setText("SOLVING · PRESS BOTH TO STOP"); stateText.setTextColor(accent);
             inspectionText.setText("The timer uses Android's monotonic clock");
         } else if (timerState == STOPPED && !solves.isEmpty()) {
             timerText.setText(solves.get(0).display());
@@ -522,7 +522,7 @@ public class MainActivity extends Activity {
         } else {
             timerText.setText("0.000"); timerText.setTextColor(C_TEXT);
             stateText.setText(timerState == WAITING ? "WAITING · NOT INSPECTING" : "READY · DUAL TRIGGER"); stateText.setTextColor(C_MUTED);
-            inspectionText.setText(timerState == WAITING ? "Tap Start Solve? when your cube is scrambled and you're ready" : "Hold both trigger zones, then release to start");
+            inspectionText.setText(timerState == WAITING ? "Tap Start Solve? when your cube is scrambled and you're ready" : "Press both pads together, then release to start");
         }
     }
 
@@ -590,13 +590,12 @@ public class MainActivity extends Activity {
     private String practiceLevel(long ms) {
         if (ms < 0) return "Set your first solve";
         double sec = ms / 1000.0;
-        if (sec >= 300) return "Beginner · Keep practicing!";
-        if (sec >= 120) return "Novice · Building consistency";
-        if (sec >= 60) return "Developing · Keep improving";
-        if (sec >= 30) return "Intermediate · Nice progress";
-        if (sec >= 15) return "Advanced · Strong solving";
-        if (sec >= 10) return "Expert · Very fast";
-        return "Elite practice pace · Outstanding";
+        if (sec >= 60) return "Beginner";
+        if (sec >= 30) return "Moderate";
+        if (sec >= 15) return "Advanced";
+        if (sec >= 10) return "Pro";
+        if (sec >= 5) return "Elite";
+        return "Yiheng Wang? 😭";
     }
 
     private void showAlgorithms() {
@@ -815,7 +814,7 @@ public class MainActivity extends Activity {
         content.addView(soundPanel); addGap(content, 10);
 
         LinearLayout feedback = panel(); feedback.addView(label("TIMER BEHAVIOR", 11, C_MUTED, true));
-        feedback.addView(label("Dual trigger requires one finger on each touch zone. Hold both for 0.35 seconds. Release both to start; hold both again to stop.", 12, C_TEXT, false));
+        feedback.addView(label("Dual trigger uses two fingers. Press both pads together and release to start; press both together again to stop immediately.", 12, C_TEXT, false));
         feedback.addView(label("Time is measured with Android's monotonic elapsed realtime clock. Solves remain stored locally.", 10, C_MUTED, false));
         content.addView(feedback); addGap(content, 10);
         content.addView(button("Reset all solves", () -> {
@@ -842,12 +841,13 @@ public class MainActivity extends Activity {
 
     private void chooseCube() {
         final String[] cubes = {
-            "Unbranded / Other",
+            "Unbranded", "Other",
             "MoYu · RS3M V5", "MoYu · WeiLong WRM V10", "MoYu · Super RS3M", "MoYu · AoSu", "MoYu · AoChuang",
             "GAN · 12 UI", "GAN · 13 Maglev", "GAN · 14 Maglev", "GAN · 15 Maglev", "GAN · 356 i Carry",
             "QiYi · Tornado V3", "QiYi · Tornado V4", "QiYi · X-Man V3", "QiYi · M Pro", "QiYi · Valk",
             "YJ / MGC · MGC Elite", "YJ / MGC · MGC Evo", "YJ · YuLong", "YJ · ZhiLong",
             "Moretry · Tianma X3", "Moretry · Super AoLong", "DaYan · GuHong Pro", "DaYan · TengYun",
+            "MGC · 3x3", "MGC · 4x4",
             "DianSheng · Solar", "DianSheng · Galaxy", "ShengShou · Mr. M", "YuXin · Little Magic",
             "Cyclone Boys · FeiTian", "ZCube", "SaoCube", "Rubik's", "Other branded"
         };
