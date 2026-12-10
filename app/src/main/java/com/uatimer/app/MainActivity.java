@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
     private String scramble = "";
     private String currentSession = "Session 1";
     private String selectedPuzzle = "3x3x3 Cube";
-    private String selectedCube = "Unbranded / Other";
+    private String selectedCube = "Unbranded";
     private int timerState = WAITING;
     private int inspectionSeconds = 15;
     private long inspectionStart, solveStart;
@@ -116,7 +116,8 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         inspectionSeconds = prefs.getInt("inspection", 15);
         selectedPuzzle = prefs.getString("selected_puzzle", "3x3x3 Cube");
-        selectedCube = prefs.getString("selected_cube", "Unbranded / Other");
+        selectedCube = prefs.getString("selected_cube", "Unbranded");
+        if ("Unbranded / Other".equals(selectedCube)) selectedCube = "Unbranded";
         currentSession = prefs.getString("session", "Session 1");
         selectedBackground = prefs.getInt("background", 0);
         loadSolves();
