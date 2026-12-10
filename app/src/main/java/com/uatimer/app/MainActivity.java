@@ -540,7 +540,7 @@ public class MainActivity extends Activity {
         LinearLayout box = column(); box.setPadding(dp(20), dp(12), dp(20), dp(8));
         TextView value = label("Size: " + Math.round(target.getScaleX() * 100) + "%", 14, C_TEXT, true);
         SeekBar size = new SeekBar(this); size.setMax(100);
-        size.setProgress(Math.max(0, Math.min(100, Math.round((target.getScaleX() - 0.5f) * 200)));
+        size.setProgress(Math.max(0, Math.min(100, Math.round((target.getScaleX() - 0.5f) * 200))));
         box.addView(value); box.addView(size);
         final float[] accepted = {target.getScaleX()};
         size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
