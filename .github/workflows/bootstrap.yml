@@ -20,15 +20,15 @@ jobs:
       - name: Import the original Android project once
         run: |
           if [ ! -f .ua_timer_source_imported ]; then
-            curl --fail --location --retry 3 \
-              https://raw.githubusercontent.com/crifiesmc/UA-Timer/main/UA-Timer-Android-Project-fixed.zip \
+            curl --fail --location --retry 3 -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/crifiesmc/UA-Timer/contents/UA-Timer-Android-Project-fixed.zip?ref=main" \
               --output "$RUNNER_TEMP/ua-timer-source.zip"
             mkdir -p "$RUNNER_TEMP/ua-timer"
             unzip -q "$RUNNER_TEMP/ua-timer-source.zip" -d "$RUNNER_TEMP/ua-timer"
             test -d "$RUNNER_TEMP/ua-timer/uatimer"
             cp -a "$RUNNER_TEMP/ua-timer/uatimer/." .
-            curl --fail --location --retry 3 \
-              https://raw.githubusercontent.com/crifiesmc/UA-Timer/main/UA-Timer-icon.jpg.base64 \
+            curl --fail --location --retry 3 -H "Accept: application/vnd.github.raw+json" \
+              "https://api.github.com/repos/crifiesmc/UA-Timer/contents/UA-Timer-icon.jpg.base64?ref=main" \
               --output "$RUNNER_TEMP/ua-timer-icon.jpg.base64"
             mkdir -p app/src/main/res/mipmap-nodpi
             base64 --decode "$RUNNER_TEMP/ua-timer-icon.jpg.base64" > app/src/main/res/mipmap-nodpi/ic_launcher.jpg
