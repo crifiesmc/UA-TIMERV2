@@ -51,6 +51,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
@@ -102,6 +103,10 @@ public class MainActivity extends Activity {
     private int lastScreen = 0;
     private boolean replaying = false;
     private final Random random = new Random();
+    private final HashMap<String, View> customizableViews = new HashMap<>();
+    private final HashMap<String, String> customizableTitles = new HashMap<>();
+    private boolean uiMoveMode = false;
+    private JSONObject uiLayout = new JSONObject();
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -306,11 +311,13 @@ public class MainActivity extends Activity {
         head.addView(label("CURRENT SCRAMBLE · " + selectedPuzzle, 11, C_MUTED, true), new LinearLayout.LayoutParams(0, dp(24), 1));
         head.addView(button("Copy", () -> copyText(scramble)), new LinearLayout.LayoutParams(-2, dp(38)));
         scramblePanel.addView(head);
+        registerUiPart("scramble_panel", "Scramble panel", scramblePanel);
         TextView scrambleView = label(scramble, 16, C_TEXT, true);
         scrambleView.setGravity(Gravity.CENTER);
         scrambleView.setPadding(dp(5), dp(9), dp(5), dp(9));
         scrambleView.setTextIsSelectable(true);
         scramblePanel.addView(scrambleView);
+        registerUiPart("scramble_text", "Scramble text", scrambleView);
         LinearLayout scrambleCubeRow = landscape ? row() : null;
         if (landscape) {
             scrambleCubeRow.addView(scramblePanel, new LinearLayout.LayoutParams(0, -2, 1.35f));
@@ -329,6 +336,8 @@ public class MainActivity extends Activity {
         cubeView.setContentDescription("Interactive three-dimensional Rubik's Cube. Drag to rotate.");
         cubeView.setMoves(scramble);
         cubePanel.addView(cubeView, new LinearLayout.LayoutParams(-1, dp(landscape ? 112 : 190)));
+        registerUiPart("cube_panel", "3D cube panel", cubePanel);
+        registerUiPart("cube_model", "3D cube model", cubeView);
         if (!landscape) cubePanel.addView(label("Drag to rotate · Pinch to zoom", 10, C_MUTED, false));
         if (landscape) scrambleCubeRow.addView(cubePanel, new LinearLayout.LayoutParams(0, -2, 0.65f));
         else left.addView(cubePanel);
@@ -338,13 +347,17 @@ public class MainActivity extends Activity {
         stateText = label("READY", 11, C_MUTED, true);
         stateText.setGravity(Gravity.CENTER);
         timerPanel.addView(stateText);
+        registerUiPart("timer_state", "Timer status", stateText);
         timerText = label("0.000", landscape ? 36 : 54, C_TEXT, true);
         timerText.setGravity(Gravity.CENTER);
         timerText.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         timerPanel.addView(timerText, new LinearLayout.LayoutParams(-1, dp(landscape ? 66 : 78)));
+        registerUiPart("timer_count", "Timer count", timerText);
+        registerUiPart("timer_panel", "Timer panel", timerPanel);
         inspectionText = label("Inspection starts with this scramble", 12, C_MUTED, false);
         inspectionText.setGravity(Gravity.CENTER);
         timerPanel.addView(inspectionText);
+        registerUiPart("inspection_text", "Inspection text", inspectionText);
         right.addView(timerPanel);
         addGap(right, 10);
 
@@ -352,17 +365,25 @@ public class MainActivity extends Activity {
         instructions.setGravity(Gravity.CENTER);
         triggerPad = new TriggerPadView(this);
         triggerPad.setCallbacks(() -> onTriggerArmed(), () -> onTriggerReleased());
+        registerUiPart("dual_trigger", "Dual trigger pads", triggerPad);
+        registerUiPart("trigger_instructions", "Trigger instructions", instructions);
         if (!landscape) {
             right.addView(instructions);
             right.addView(triggerPad, new LinearLayout.LayoutParams(-1, dp(164)));
             addGap(right, 10);
         }
 
-        right.addView(button("Start Solve?", () -> beginInspection()), new LinearLayout.LayoutParams(-1, dp(landscape ? 42 : 54)));
+        Button startSolveButton = button("Start Solve?", () -> beginInspection());
+        right.addView(startSolveButton, new LinearLayout.LayoutParams(-1, dp(landscape ? 42 : 54)));
+        registerUiPart("start_solve", "Start Solve button", startSolveButton);
         addGap(right, 8);
         LinearLayout actions = row();
-        actions.addView(button("＋ New scramble", () -> { if (timerState == RUNNING) toast("Stop the current solve first"); else newScramble(false); }), new LinearLayout.LayoutParams(0, dp(48), 1));
-        actions.addView(button("Reapply scramble", () -> { if (cubeView != null) cubeView.setMoves(scramble); }), new LinearLayout.LayoutParams(0, dp(48), 1));
+        Button newScrambleButton = button("＋ New scramble", () -> { if (timerState == RUNNING) toast("Stop the current solve first"); else newScramble(false); });
+        actions.addView(newScrambleButton, new LinearLayout.LayoutParams(0, dp(48), 1));
+        registerUiPart("new_scramble", "New scramble button", newScrambleButton);
+        Button reapplyButton = button("Reapply scramble", () -> { if (cubeView != null) cubeView.setMoves(scramble); });
+        actions.addView(reapplyButton, new LinearLayout.LayoutParams(0, dp(48), 1));
+        registerUiPart("reapply_scramble", "Reapply scramble button", reapplyButton);
         right.addView(actions);
         addGap(right, 8);
         if (landscape) {
@@ -377,7 +398,162 @@ public class MainActivity extends Activity {
         }
         addGap(right, 8);
         right.addView(label("UA Timer stores solves on this device. Keep the screen awake while timing.", 10, C_MUTED, false));
+        Button customizeButton = button("Customize UI", () -> showUiCustomizationDialog());
+        right.addView(customizeButton, new LinearLayout.LayoutParams(-1, dp(44)));
+        registerUiPart("customize_button", "Customize UI button", customizeButton);
         navBar(0);
+        applySavedUiLayout();
+    }
+
+
+    private void registerUiPart(String id, String title, View view) {
+        customizableViews.put(id, view);
+        customizableTitles.put(id, title);
+        view.setOnTouchListener((v, event) -> {
+            if (!uiMoveMode) return false;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.setTag(R.id.custom, new float[]{event.getRawX(), event.getRawY(), v.getTranslationX(), v.getTranslationY()});
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    Object tag = v.getTag(R.id.custom);
+                    if (tag instanceof float[]) {
+                        float[] a = (float[]) tag;
+                        float tx = a[2] + event.getRawX() - a[0];
+                        float ty = a[3] + event.getRawY() - a[1];
+                        if (isUiPlacementValid(v, tx, ty, v.getScaleX(), v.getScaleY())) {
+                            v.setTranslationX(tx); v.setTranslationY(ty);
+                        }
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    saveUiLayout();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    saveUiLayout();
+                    return true;
+            }
+            return true;
+        });
+        view.post(() -> restoreUiPart(id, view));
+    }
+
+    private void restoreUiPart(String id, View view) {
+        JSONObject item = uiLayout.optJSONObject(id);
+        if (item == null) {
+            try { uiLayout = new JSONObject(prefs.getString("ui_custom_layout", "{}")); item = uiLayout.optJSONObject(id); }
+            catch (Exception ignored) {}
+        }
+        if (item != null) {
+            float tx = (float)item.optDouble("x", 0), ty = (float)item.optDouble("y", 0);
+            float scale = (float)item.optDouble("scale", 1);
+            if (isUiPlacementValid(view, tx, ty, scale, scale)) {
+                view.setTranslationX(tx); view.setTranslationY(ty);
+                view.setScaleX(scale); view.setScaleY(scale);
+            }
+        }
+    }
+
+    private void applySavedUiLayout() {
+        try { uiLayout = new JSONObject(prefs.getString("ui_custom_layout", "{}")); }
+        catch (Exception ignored) { uiLayout = new JSONObject(); }
+        for (String id : customizableViews.keySet()) {
+            View v = customizableViews.get(id);
+            if (v != null) restoreUiPart(id, v);
+        }
+    }
+
+    private void saveUiLayout() {
+        try {
+            JSONObject out = new JSONObject();
+            for (String id : customizableViews.keySet()) {
+                View v = customizableViews.get(id);
+                if (v == null) continue;
+                JSONObject item = new JSONObject();
+                item.put("x", v.getTranslationX()); item.put("y", v.getTranslationY());
+                item.put("scale", v.getScaleX()); out.put(id, item);
+            }
+            uiLayout = out;
+            prefs.edit().putString("ui_custom_layout", out.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private boolean isUiPlacementValid(View candidate, float tx, float ty, float sx, float sy) {
+        if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) return true;
+        int[] loc = new int[2], rootLoc = new int[2];
+        candidate.getLocationOnScreen(loc); root.getLocationOnScreen(rootLoc);
+        float width = candidate.getWidth() * sx, height = candidate.getHeight() * sy;
+        float left = loc[0] - rootLoc[0] + tx - candidate.getTranslationX();
+        float top = loc[1] - rootLoc[1] + ty - candidate.getTranslationY();
+        float right = left + width, bottom = top + height;
+        if (left < 0 || top < 0 || right > root.getWidth() || bottom > root.getHeight()) return false;
+        for (View other : customizableViews.values()) {
+            if (other == null || other == candidate || other.getVisibility() != View.VISIBLE || other.getWidth() <= 0) continue;
+            int[] ol = new int[2]; other.getLocationOnScreen(ol);
+            float l = ol[0] - rootLoc[0], t = ol[1] - rootLoc[1];
+            float r = l + other.getWidth() * other.getScaleX(), b = t + other.getHeight() * other.getScaleY();
+            boolean intersects = left < r && right > l && top < b && bottom > t;
+            if (intersects) return false;
+        }
+        return true;
+    }
+
+    private void showUiCustomizationDialog() {
+        String[] actions = {"Move UI elements (drag them on screen)", "Resize a UI element", "Reset custom layout"};
+        new android.app.AlertDialog.Builder(this).setTitle("UA-2.0.2 · UI custom update")
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        uiMoveMode = !uiMoveMode;
+                        toast(uiMoveMode ? "Move mode ON · drag an element; tap Customize UI to finish" : "Move mode OFF · layout saved");
+                        if (!uiMoveMode) saveUiLayout();
+                    } else if (which == 1) showUiResizePicker();
+                    else {
+                        for (View v : customizableViews.values()) if (v != null) {
+                            v.setTranslationX(0); v.setTranslationY(0); v.setScaleX(1f); v.setScaleY(1f);
+                        }
+                        uiMoveMode = false;
+                        prefs.edit().remove("ui_custom_layout").apply();
+                        uiLayout = new JSONObject();
+                        toast("Default layout restored");
+                    }
+                }).setNegativeButton("Close", null).show();
+    }
+
+    private void showUiResizePicker() {
+        ArrayList<String> ids = new ArrayList<>(customizableViews.keySet());
+        String[] names = new String[ids.size()];
+        for (int i = 0; i < ids.size(); i++) names[i] = customizableTitles.get(ids.get(i));
+        new android.app.AlertDialog.Builder(this).setTitle("Choose element to resize")
+                .setItems(names, (d, which) -> showUiResizeDialog(ids.get(which))).setNegativeButton("Cancel", null).show();
+    }
+
+    private void showUiResizeDialog(String id) {
+        View target = customizableViews.get(id);
+        if (target == null) return;
+        LinearLayout box = column(); box.setPadding(dp(20), dp(12), dp(20), dp(8));
+        TextView value = label("Size: " + Math.round(target.getScaleX() * 100) + "%", 14, C_TEXT, true);
+        SeekBar size = new SeekBar(this); size.setMax(100);
+        size.setProgress(Math.max(0, Math.min(100, Math.round((target.getScaleX() - 0.5f) * 200)));
+        box.addView(value); box.addView(size);
+        final float[] accepted = {target.getScaleX()};
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                float scale = 0.5f + progress / 200f;
+                value.setText("Size: " + Math.round(scale * 100) + "%");
+                if (isUiPlacementValid(target, target.getTranslationX(), target.getTranslationY(), scale, scale)) {
+                    target.setScaleX(scale); target.setScaleY(scale); accepted[0] = scale;
+                } else {
+                    bar.setProgress(Math.max(0, Math.min(100, Math.round((accepted[0] - 0.5f) * 200))));
+                    toast("Resize stopped: screen edge or nearby UI element detected");
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) { saveUiLayout(); }
+        });
+        new android.app.AlertDialog.Builder(this).setTitle(customizableTitles.get(id)).setView(box)
+                .setPositiveButton("Save", (d,w) -> saveUiLayout()).setNegativeButton("Cancel", (d,w) -> {
+                    target.setScaleX(accepted[0]); target.setScaleY(accepted[0]); saveUiLayout();
+                }).show();
     }
 
     private void addPenaltyControls(LinearLayout parent, Solve solve) {
