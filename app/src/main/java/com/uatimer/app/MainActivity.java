@@ -248,6 +248,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(43), 1);
             lp.setMargins(dp(2), 0, dp(2), 0);
             nav.addView(item, lp);
+            if (selected == 0) registerUiPart("nav_" + i, names[i] + " navigation button", item);
             item.setOnClickListener(v -> {
                 if (ix == 0) showTimer();
                 else if (ix == 1) showStats();
@@ -283,6 +284,7 @@ public class MainActivity extends Activity {
     }
 
     private void showTimer() {
+        customizableViews.clear(); customizableTitles.clear();
         lastScreen = 0;
         rebuildShell("Timer", 0);
         boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
@@ -310,7 +312,9 @@ public class MainActivity extends Activity {
         LinearLayout scramblePanel = panel();
         LinearLayout head = row();
         head.addView(label("CURRENT SCRAMBLE · " + selectedPuzzle, 11, C_MUTED, true), new LinearLayout.LayoutParams(0, dp(24), 1));
-        head.addView(button("Copy", () -> copyText(scramble)), new LinearLayout.LayoutParams(-2, dp(38)));
+        Button copyScrambleButton = button("Copy", () -> copyText(scramble));
+        head.addView(copyScrambleButton, new LinearLayout.LayoutParams(-2, dp(38)));
+        registerUiPart("copy_scramble", "Copy scramble button", copyScrambleButton);
         scramblePanel.addView(head);
         registerUiPart("scramble_panel", "Scramble panel", scramblePanel);
         TextView scrambleView = label(scramble, 16, C_TEXT, true);
@@ -331,7 +335,9 @@ public class MainActivity extends Activity {
         LinearLayout cubePanel = panel();
         LinearLayout cubeHeader = row();
         cubeHeader.addView(label("LIVE 3D CUBE", 11, C_MUTED, true), new LinearLayout.LayoutParams(0, dp(24), 1));
-        cubeHeader.addView(button("Replay", () -> replayScramble()), new LinearLayout.LayoutParams(-2, dp(38)));
+        Button replayButton = button("Replay", () -> replayScramble());
+        cubeHeader.addView(replayButton, new LinearLayout.LayoutParams(-2, dp(38)));
+        registerUiPart("replay_scramble", "Replay scramble button", replayButton);
         cubePanel.addView(cubeHeader);
         cubeView = new CubeView(this);
         cubeView.setContentDescription("Interactive three-dimensional Rubik's Cube. Drag to rotate.");
