@@ -545,8 +545,8 @@ public class MainActivity extends Activity {
         if (target == null) return;
         LinearLayout box = column(); box.setPadding(dp(20), dp(12), dp(20), dp(8));
         TextView value = label("Size: " + Math.round(target.getScaleX() * 100) + "%", 14, C_TEXT, true);
-        SeekBar size = new SeekBar(this); size.setMax(100);
-        size.setProgress(Math.max(0, Math.min(100, Math.round((target.getScaleX() - 0.5f) * 200))));
+        SeekBar size = new SeekBar(this); size.setMax(300);
+        size.setProgress(Math.max(0, Math.min(300, Math.round((target.getScaleX() - 0.5f) * 200))));
         box.addView(value); box.addView(size);
         final float[] accepted = {target.getScaleX()};
         size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -556,7 +556,7 @@ public class MainActivity extends Activity {
                 if (isUiPlacementValid(target, target.getTranslationX(), target.getTranslationY(), scale, scale)) {
                     target.setScaleX(scale); target.setScaleY(scale); accepted[0] = scale;
                 } else {
-                    bar.setProgress(Math.max(0, Math.min(100, Math.round((accepted[0] - 0.5f) * 200))));
+                    bar.setProgress(Math.max(0, Math.min(300, Math.round((accepted[0] - 0.5f) * 200))));
                     toast("Resize stopped: screen edge or nearby UI element detected");
                 }
             }
