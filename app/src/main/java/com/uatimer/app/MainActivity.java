@@ -1159,12 +1159,18 @@ public class MainActivity extends Activity {
         private int activeAxis, activeLayer, activeSign, activeTurns;
         private boolean activeWide, activeAll;
         private boolean f2lVisualization;
+        private int f2lTopColor = Color.rgb(245, 245, 239);
         private Runnable frameTask;
 
-        CubeView(Context c) { super(c); setLayerType(View.LAYER_TYPE_HARDWARE, null); }
+        CubeView(Context c) { super(c); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
 
-        void setAlgorithmType(String type) {
+        void setAlgorithmType(String type, String id) {
             f2lVisualization = "F2L".equals(type);
+            if (f2lVisualization) {
+                int caseNumber = 1;
+                try { caseNumber = Integer.parseInt(id); } catch (Exception ignored) {}
+                f2lTopColor = (caseNumber % 2 == 0) ? Color.rgb(245, 245, 239) : Color.rgb(255, 210, 45);
+            }
             invalidate();
         }
 
@@ -1321,17 +1327,15 @@ public class MainActivity extends Activity {
         }
 
         private boolean isF2LTargetCubie(Cubie cubie) {
-            // Keep the four requested reference colors visible on the F2L pair pieces.
-            boolean hasBlueOrRed = false;
-            boolean hasWhiteOrYellow = false;
+            boolean hasBlue = false, hasRed = false, hasSelectedTop = false;
             for (Sticker sticker : cubie.stickers) {
-                int color = sticker.color;
-                if (color == Color.rgb(45, 105, 210) || color == Color.rgb(210, 46, 56)) hasBlueOrRed = true;
-                if (color == Color.rgb(255, 210, 45) || color == Color.rgb(245, 245, 239)) hasWhiteOrYellow = true;
+                if (sticker.color == Color.rgb(45, 105, 210)) hasBlue = true;
+                if (sticker.color == Color.rgb(210, 46, 56)) hasRed = true;
+                if (sticker.color == f2lTopColor) hasSelectedTop = true;
             }
-            // Highlight only edge/corner cubies that belong to a white/yellow F2L pair,
-            // not arbitrary cubies sharing one reference color.
-            return cubie.stickers.size() >= 2 && hasBlueOrRed && hasWhiteOrYellow;
+            // Highlight one selected corner and its matching Blue/Red edge only.
+            if (cubie.stickers.size() == 3) return hasBlue && hasRed && hasSelectedTop;
+            return cubie.stickers.size() == 2 && hasBlue && hasRed;
         }
 
         private float[] rotateAnimated(float[] p, int axis, float angle) {
