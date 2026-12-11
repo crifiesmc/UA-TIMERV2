@@ -1,0 +1,17 @@
+plugins { id 'application' }
+
+group = 'com.uatimer'
+version = '3.0.0'
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+application {
+    mainClass = 'com.uatimer.pc.UATimerWindows'
+}
+
+tasks.jar {
+    archiveBaseName = 'ua-timer-pc'
+    manifest { attributes 'Main-Class': application.mainClass.get() }
+}
