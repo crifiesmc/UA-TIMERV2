@@ -1640,10 +1640,23 @@ public class MainActivity extends Activity {
             canvas.drawOval(w * 0.22f, h * 0.78f, w * 0.78f, h * 0.88f, paint);
             ArrayList<FacePoly> faces = new ArrayList<>();
             int[][] normals = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
+            // Build occupancy once so touching internal faces are not painted over the
+            // visible outside of the cube. During a layer turn, expose only the faces
+            // between a moving cubie and a stationary cubie.
+            Set<String> occupied = new HashSet<>();
+            for (Cubie c : model.cubies) occupied.add(c.x + "," + c.y + "," + c.z);
             for (Cubie cubie : model.cubies) {
-                int layerCoordinate = activeAxis == 0 ? cubie.x : (activeAxis == 1 ? cubie.y : cubie.z);
-                boolean turning = frameTask != null && (activeAll || layerCoordinate == activeLayer || (activeWide && layerCoordinate == 0)) && Math.abs(activeAngle) > 0.0001f;
+                boolean turning = isCubieTurning(cubie);
                 for (int[] normal : normals) {
+                    String neighborKey = (cubie.x + normal[0]) + "," + (cubie.y + normal[1]) + "," + (cubie.z + normal[2]);
+                    boolean neighborExists = occupied.contains(neighborKey);
+                    boolean neighborMoves = false;
+                    if (neighborExists) {
+                        int nx = cubie.x + normal[0], ny = cubie.y + normal[1], nz = cubie.z + normal[2];
+                        int neighborLayer = activeAxis == 0 ? nx : (activeAxis == 1 ? ny : nz);
+                        neighborMoves = frameTask != null && (activeAll || neighborLayer == activeLayer || (activeWide && neighborLayer == 0)) && Math.abs(activeAngle) > 0.0001f;
+                    }
+                    if (neighborExists && (!turning || neighborMoves)) continue;
                     float[] bodyCenter = {cubie.x + normal[0] * 0.500f, cubie.y + normal[1] * 0.500f, cubie.z + normal[2] * 0.500f};
                     float[][] bodyCorners = faceCorners(bodyCenter,
                             normal[0] != 0 ? new float[]{0,1,0} : new float[]{1,0,0},
@@ -1668,6 +1681,9 @@ public class MainActivity extends Activity {
                 }
             }
 
+            // Painter's algorithm: farther polygons first, nearer polygons last.
+            // project() stores camera distance, so larger values are farther away.
+            Collections.sort(faces, (a, b) -> Float.compare(b.depth, a.depth));
             paint.setStrokeJoin(Paint.Join.ROUND);
             for (FacePoly f : faces) {
                 Path path = new Path();
@@ -1677,6 +1693,12 @@ public class MainActivity extends Activity {
                 paint.setStyle(Paint.Style.FILL); paint.setColor(f.color); canvas.drawPath(path, paint);
                 paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(f.active ? 3.5f : 2.3f)); paint.setColor(f.active ? accent : 0xFF101820); canvas.drawPath(path, paint);
             }
+        }
+
+        private boolean isCubieTurning(Cubie cubie) {
+            int coordinate = activeAxis == 0 ? cubie.x : (activeAxis == 1 ? cubie.y : cubie.z);
+            return frameTask != null && (activeAll || coordinate == activeLayer || (activeWide && coordinate == 0))
+                    && Math.abs(activeAngle) > 0.0001f;
         }
 
         private float[][] faceCorners(float[] center, float[] u, float[] v, float half) {
