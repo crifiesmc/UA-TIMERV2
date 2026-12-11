@@ -102,7 +102,7 @@ jobs:
         working-directory: windows-app
         shell: pwsh
         run: |
-          jpackage --type app-image --name "UA Timer PC" --input build/libs --main-jar ua-timer-pc-3.0.0.jar --main-class com.uatimer.pc.UATimerWindows --dest build/package --win-menu --win-shortcut
+          jpackage --type app-image --name "UA Timer PC" --input build/libs --main-jar ua-timer-pc-3.0.0.jar --main-class com.uatimer.pc.UATimerWindows --dest build/package
           Compress-Archive -Path "build/package/UA Timer PC" -DestinationPath "build/UA-Timer-V3.0-PC-Windows.zip" -Force
 
       - name: Upload Windows PC app
