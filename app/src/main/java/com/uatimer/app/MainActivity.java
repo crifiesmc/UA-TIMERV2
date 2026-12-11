@@ -365,9 +365,6 @@ public class MainActivity extends Activity {
         stateText.setGravity(Gravity.CENTER);
         timerPanel.addView(stateText);
         registerUiPart("timer_state", "Timer status", stateText);
-        timerText = label("0.000", landscape ? 36 : 54, C_TEXT, true);
-        timerText.setGravity(Gravity.CENTER);
-        timerText.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
         registerUiPart("timer_panel", "Timer status panel", timerPanel);
         inspectionText = label("Inspection starts with this scramble", 12, C_MUTED, false);
         inspectionText.setGravity(Gravity.CENTER);
@@ -537,7 +534,7 @@ public class MainActivity extends Activity {
                 v.setTranslationX(0); v.setTranslationY(0); v.setScaleX(1f); v.setScaleY(1f);
             }
             prefs.edit().remove("ui_custom_layout").apply(); uiLayout = new JSONObject();
-            showUiCustomizationDialog(); toast("Default layout restored");
+            saveUiLayout(); toast("Default layout restored");
         }), new LinearLayout.LayoutParams(0, dp(40), 1));
         footer.addView(button("Save / Close", () -> showUiCustomizationDialog()), new LinearLayout.LayoutParams(0, dp(40), 1));
         editor.addView(footer);
@@ -552,8 +549,10 @@ public class MainActivity extends Activity {
         if (target == null) return;
         LinearLayout controls = column(); controls.setTag("ui_editor_controls");
         controls.addView(label("Selected: " + customizableTitles.get(selectedCustomizationId), 10, C_TEXT, true));
-        SeekBar x = new SeekBar(this); x.setMax(200); x.setProgress(100);
-        SeekBar y = new SeekBar(this); y.setMax(200); y.setProgress(100);
+        SeekBar x = new SeekBar(this); x.setMax(200);
+        x.setProgress(Math.max(0, Math.min(200, Math.round(target.getTranslationX() * 400f / Math.max(1, root.getWidth()) + 100))));
+        SeekBar y = new SeekBar(this); y.setMax(200);
+        y.setProgress(Math.max(0, Math.min(200, Math.round(target.getTranslationY() * 400f / Math.max(1, root.getHeight()) + 100))));
         SeekBar size = new SeekBar(this); size.setMax(300);
         size.setProgress(Math.max(0, Math.min(300, Math.round((target.getScaleX() - .5f) * 200))));
         controls.addView(label("Horizontal position", 9, C_MUTED, false)); controls.addView(x);
@@ -1140,6 +1139,24 @@ public class MainActivity extends Activity {
 
     private void applyOrientation() { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE); }
 
+    private void fitVideoWallpaper(int videoWidth, int videoHeight) {
+        if (videoWidth <= 0 || videoHeight <= 0 || root == null) return;
+        videoWallpaper.post(() -> {
+            int screenWidth = root.getWidth(), screenHeight = root.getHeight();
+            if (screenWidth <= 0 || screenHeight <= 0) return;
+            float videoRatio = videoWidth / (float) videoHeight;
+            float screenRatio = screenWidth / (float) screenHeight;
+            int width, height;
+            if (videoRatio > screenRatio) {
+                height = screenHeight; width = Math.round(height * videoRatio);
+            } else {
+                width = screenWidth; height = Math.round(width / videoRatio);
+            }
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height, Gravity.CENTER);
+            videoWallpaper.setLayoutParams(lp);
+        });
+    }
+
     private void applyVideoBlur() {
         if (videoWallpaper == null || android.os.Build.VERSION.SDK_INT < 31) return;
         if (wallpaperBlurPercent <= 0) videoWallpaper.setRenderEffect(null);
@@ -1154,12 +1171,12 @@ public class MainActivity extends Activity {
         if (!videoUri.isEmpty()) {
             wallpaper.setImageDrawable(null); wallpaper.setBackgroundColor(Color.TRANSPARENT);
             try {
-                videoWallpaper.setOnPreparedListener(mp -> { activeVideoPlayer = mp; mp.setLooping(true); mp.setVolume(videoVolume, videoVolume); applyVideoBlur(); videoWallpaper.start(); });
+                videoWallpaper.setOnPreparedListener(mp -> { activeVideoPlayer = mp; mp.setLooping(true); mp.setVolume(videoVolume, videoVolume); fitVideoWallpaper(mp.getVideoWidth(), mp.getVideoHeight()); applyVideoBlur(); videoWallpaper.start(); });
                 videoWallpaper.setVideoURI(Uri.parse(videoUri));
                 videoWallpaper.setOnErrorListener((mp, what, extra) -> { toast("Video wallpaper could not be played"); return true; });
             } catch (Exception e) { toast("Unable to load video wallpaper"); }
         } else {
-            if (videoWallpaper != null) videoWallpaper.stopPlayback();
+            if (videoWallpaper != null) { videoWallpaper.stopPlayback(); videoWallpaper.setLayoutParams(new FrameLayout.LayoutParams(-1, -1)); }
             activeVideoPlayer = null;
             wallpaper.setBackgroundColor(colors[Math.max(0, Math.min(colors.length - 1, selectedBackground))]);
             String uri = prefs.getString("wallpaper_uri", "");
