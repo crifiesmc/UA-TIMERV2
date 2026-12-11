@@ -204,11 +204,6 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
-    @Override protected void onPause() {
-        spaceKeyHeld = false;
-        super.onPause();
-    }
-
     @Override protected void onDestroy() {
         handler.removeCallbacks(ticker);
         handler.removeCallbacksAndMessages(null);
@@ -1305,7 +1300,7 @@ public class MainActivity extends Activity {
         content.addView(card); navBar(2);
     }
 
-    @Override protected void onPause() { if (activeVideoPlayer != null && videoPrepared && activeVideoPlayer.isPlaying()) activeVideoPlayer.pause(); super.onPause(); }
+    @Override protected void onPause() { spaceKeyHeld = false; if (activeVideoPlayer != null && videoPrepared && activeVideoPlayer.isPlaying()) activeVideoPlayer.pause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); if (!prefs.getString("video_uri", "").isEmpty()) { if (activeVideoPlayer != null && videoPrepared) activeVideoPlayer.start(); else if (videoWallpaper != null && videoWallpaper.isAvailable()) startVideoWallpaper(videoWallpaper.getSurfaceTexture()); } }
 
     private void pickWallpaper() {
