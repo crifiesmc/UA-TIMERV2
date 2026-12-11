@@ -91,10 +91,10 @@ public final class UATimerWindows {
         JComboBox<String> sessions=new JComboBox<>(new String[]{"Session 1","Session 2","Session 3","Session 4","Session 5","Session 6","Session 7","Session 8","Session 9","Session 10"});
         sessions.setSelectedItem(session);sessions.addActionListener(e->{session=(String)sessions.getSelectedItem();save();});
         JPanel top=new JPanel(new FlowLayout(FlowLayout.LEFT));top.setOpaque(false);top.add(new JLabel("Active session:"));top.add(sessions);top.add(button("Create next session",()->{int n=1;for(Solve s:solves)try{n=Math.max(n,Integer.parseInt(s.session.replace("Session ",""))+1);}catch(Exception ignored){}session="Session "+n;sessions.addItem(session);sessions.setSelectedItem(session);}));
-        p.add(top,BorderLayout.NORTH);JTextArea info=new JTextArea();info.setEditable(false);info.setBackground(PANEL);info.setForeground(Color.WHITE);info.setFont(new Font("Consolas",14));
+        p.add(top,BorderLayout.NORTH);JTextArea info=new JTextArea();info.setEditable(false);info.setBackground(PANEL);info.setForeground(Color.WHITE);info.setFont(new Font("Consolas",Font.PLAIN,14));
         Runnable fill=()->{StringBuilder b=new StringBuilder();for(Solve s:solves)if(s.session.equals(session))b.append(s.display()).append("  |  ").append(s.scramble).append("\n");info.setText(b.toString());};sessions.addActionListener(e->fill.run());fill.run();p.add(new JScrollPane(info),BorderLayout.CENTER);return p;
     }
-    private JPanel buildSettingsTab(){
+    private JComponent buildSettingsTab(){
         JPanel p=panel();p.setLayout(new BoxLayout(p,BoxLayout.Y_AXIS));
         JSlider inspection=new JSlider(0,30,inspectionSeconds);inspection.setMajorTickSpacing(5);inspection.setPaintTicks(true);inspection.setPaintLabels(true);
         p.add(settingRow("Inspection seconds",inspection));inspection.addChangeListener(e->{inspectionSeconds=inspection.getValue();inspectionLabel.setText("Inspection: "+inspectionSeconds+"s");save();});
