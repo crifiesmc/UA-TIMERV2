@@ -412,7 +412,9 @@ public class MainActivity extends Activity {
         notationButtonHolder[0] = notationButton;
         notationButton.setTextSize(10);
         centerClock.addView(notationButton, new LinearLayout.LayoutParams(-1, dp(30)));
+        registerUiPart("notation_button", "Scramble notation toggle", notationButton);
         centerClock.addView(notationText, new LinearLayout.LayoutParams(-1, dp(34)));
+        registerUiPart("notation_text", "Scramble notation text", notationText);
         FrameLayout.LayoutParams clockLp = new FrameLayout.LayoutParams(dp(210), -2, Gravity.CENTER);
         triggerStage.addView(centerClock, clockLp);
         registerUiPart("trigger_stage", "Dual trigger stage", triggerStage);
@@ -552,7 +554,7 @@ public class MainActivity extends Activity {
         footer.addView(button("Save / Close", () -> showUiCustomizationDialog()), new LinearLayout.LayoutParams(0, dp(40), 1));
         editor.addView(footer);
         customizationOverlay.addView(editor);
-        root.addView(customizationOverlay, new FrameLayout.LayoutParams(-1, dp(300), Gravity.BOTTOM));
+        root.addView(customizationOverlay, new FrameLayout.LayoutParams(-1, dp(350), Gravity.BOTTOM));
     }
 
     private void showUiEditorControls(LinearLayout editor) {
