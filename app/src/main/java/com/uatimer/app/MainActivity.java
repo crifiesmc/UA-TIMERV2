@@ -12,6 +12,8 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -75,6 +77,10 @@ public class MainActivity extends Activity {
     private VideoView videoWallpaper;
     private View wallpaperDimmer;
     private int wallpaperDim = 42;
+    private int wallpaperBlurPercent = 0;
+    private FrameLayout customizationOverlay;
+    private String selectedCustomizationId = "";
+    private boolean notationVisible = false;
     private MediaPlayer activeVideoPlayer;
     private ToneGenerator toneGenerator;
     private float timerSoundVolume = 0.65f;
@@ -141,6 +147,7 @@ public class MainActivity extends Activity {
         root.addView(wallpaperDimmer, new FrameLayout.LayoutParams(-1, -1));
         timerSoundVolume = prefs.getFloat("timer_sound_volume", 0.65f);
         videoVolume = prefs.getFloat("video_volume", 0f);
+        wallpaperBlurPercent = prefs.getInt("video_blur_percent", 0);
         soundEnabled = prefs.getBoolean("sound_enabled", true);
         try { toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, (int)(timerSoundVolume * 100)); } catch (Exception ignored) {}
         base = new LinearLayout(this);
@@ -155,6 +162,7 @@ public class MainActivity extends Activity {
         setContentView(root);
         applyOrientation();
         applyWallpaper();
+        applyVideoBlur();
         newScramble(false);
         showTimer();
         handler.post(ticker);
@@ -283,11 +291,13 @@ public class MainActivity extends Activity {
         return String.format(Locale.US, "%.2fs · %s", millis / 1000.0, solveBadge(millis));
     }
 
+    private void notationButtonText(Button b, boolean visible) { if (b != null) b.setText(visible ? "Scramble ▴" : "Scramble ▾"); }
+
     private void showTimer() {
         customizableViews.clear(); customizableTitles.clear();
         lastScreen = 0;
         rebuildShell("Timer", 0);
-        boolean landscape = getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        boolean landscape = true;
         ScrollView sc = scrollArea();
         LinearLayout body = landscape ? row() : column();
         body.setGravity(Gravity.TOP);
@@ -358,9 +368,7 @@ public class MainActivity extends Activity {
         timerText = label("0.000", landscape ? 36 : 54, C_TEXT, true);
         timerText.setGravity(Gravity.CENTER);
         timerText.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        timerPanel.addView(timerText, new LinearLayout.LayoutParams(-1, dp(landscape ? 66 : 78)));
-        registerUiPart("timer_count", "Timer count", timerText);
-        registerUiPart("timer_panel", "Timer panel", timerPanel);
+        registerUiPart("timer_panel", "Timer status panel", timerPanel);
         inspectionText = label("Inspection starts with this scramble", 12, C_MUTED, false);
         inspectionText.setGravity(Gravity.CENTER);
         timerPanel.addView(inspectionText);
@@ -372,13 +380,35 @@ public class MainActivity extends Activity {
         instructions.setGravity(Gravity.CENTER);
         triggerPad = new TriggerPadView(this);
         triggerPad.setCallbacks(() -> onTriggerArmed(), () -> onTriggerReleased());
-        registerUiPart("dual_trigger", "Dual trigger pads", triggerPad);
+        FrameLayout triggerStage = new FrameLayout(this);
+        triggerStage.setClipChildren(false);
+        triggerStage.addView(triggerPad, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout centerClock = column();
+        centerClock.setGravity(Gravity.CENTER);
+        timerText = label("0.000", 35, C_TEXT, true);
+        timerText.setGravity(Gravity.CENTER);
+        timerText.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        centerClock.addView(timerText, new LinearLayout.LayoutParams(-1, dp(52)));
+        registerUiPart("timer_count", "Timer clock", timerText);
+        TextView notationText = label(scramble, 9, C_TEXT, true);
+        notationText.setGravity(Gravity.CENTER); notationText.setMaxLines(2);
+        notationText.setVisibility(View.GONE);
+        final Button[] notationButtonHolder = new Button[1];
+        Button notationButton = button("Scramble ▾", () -> {
+            notationVisible = !notationVisible;
+            notationText.setVisibility(notationVisible ? View.VISIBLE : View.GONE);
+            notationButtonText(notationButtonHolder[0], notationVisible);
+        });
+        notationButtonHolder[0] = notationButton;
+        notationButton.setTextSize(10);
+        centerClock.addView(notationButton, new LinearLayout.LayoutParams(-1, dp(30)));
+        centerClock.addView(notationText, new LinearLayout.LayoutParams(-1, dp(34)));
+        FrameLayout.LayoutParams clockLp = new FrameLayout.LayoutParams(dp(210), -2, Gravity.CENTER);
+        triggerStage.addView(centerClock, clockLp);
+        registerUiPart("trigger_stage", "Dual trigger stage", triggerStage);
         registerUiPart("trigger_instructions", "Trigger instructions", instructions);
-        if (!landscape) {
-            right.addView(instructions);
-            right.addView(triggerPad, new LinearLayout.LayoutParams(-1, dp(164)));
-            addGap(right, 10);
-        }
+        landscapePage.addView(instructions, new LinearLayout.LayoutParams(-1, dp(24)));
+        landscapePage.addView(triggerStage, new LinearLayout.LayoutParams(-1, dp(128)));
 
         Button startSolveButton = button("Start Solve?", () -> beginInspection());
         right.addView(startSolveButton, new LinearLayout.LayoutParams(-1, dp(landscape ? 42 : 54)));
@@ -393,15 +423,15 @@ public class MainActivity extends Activity {
         registerUiPart("reapply_scramble", "Reapply scramble button", reapplyButton);
         right.addView(actions);
         addGap(right, 8);
-        if (landscape) {
-            addGap(landscapePage, 8);
-            instructions.setPadding(dp(4), 0, dp(4), 0);
-            landscapePage.addView(instructions, new LinearLayout.LayoutParams(-1, dp(26)));
-            landscapePage.addView(triggerPad, new LinearLayout.LayoutParams(-1, dp(116)));
-        }
+
         if (timerState == STOPPED && !solves.isEmpty()) {
             addPenaltyControls(right, solves.get(0));
             right.addView(label("🏅 " + solveBadgeDetail(solves.get(0).millis), 15, accent, true));
+            right.addView(button("Reset / discard last result", () -> {
+                if (!solves.isEmpty()) solves.remove(0);
+                pendingPenalty = "NONE"; timerState = WAITING; saveSolves(); showTimer();
+                toast("Last timer result discarded");
+            }));
         }
         addGap(right, 8);
         right.addView(label("UA Timer stores solves on this device. Keep the screen awake while timing.", 10, C_MUTED, false));
@@ -415,32 +445,6 @@ public class MainActivity extends Activity {
     private void registerUiPart(String id, String title, View view) {
         customizableViews.put(id, view);
         customizableTitles.put(id, title);
-        view.setOnTouchListener((v, event) -> {
-            if (!uiMoveMode) return false;
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    v.setTag(new float[]{event.getRawX(), event.getRawY(), v.getTranslationX(), v.getTranslationY()});
-                    return true;
-                case MotionEvent.ACTION_MOVE:
-                    Object tag = v.getTag();
-                    if (tag instanceof float[]) {
-                        float[] a = (float[]) tag;
-                        float tx = a[2] + event.getRawX() - a[0];
-                        float ty = a[3] + event.getRawY() - a[1];
-                        if (isUiPlacementValid(v, tx, ty, v.getScaleX(), v.getScaleY())) {
-                            v.setTranslationX(tx); v.setTranslationY(ty);
-                        }
-                    }
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    saveUiLayout();
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    saveUiLayout();
-                    return true;
-            }
-            return true;
-        });
         view.post(() -> restoreUiPart(id, view));
     }
 
@@ -512,24 +516,77 @@ public class MainActivity extends Activity {
     }
 
     private void showUiCustomizationDialog() {
-        String[] actions = {"Move UI elements (drag them on screen)", "Resize a UI element", "Reset custom layout"};
-        new android.app.AlertDialog.Builder(this).setTitle("UA-2.0.2 · UI custom update")
-                .setItems(actions, (dialog, which) -> {
-                    if (which == 0) {
-                        uiMoveMode = !uiMoveMode;
-                        toast(uiMoveMode ? "Move mode ON · drag an element; tap Customize UI to finish" : "Move mode OFF · layout saved");
-                        if (!uiMoveMode) saveUiLayout();
-                    } else if (which == 1) showUiResizePicker();
-                    else {
-                        for (View v : customizableViews.values()) if (v != null) {
-                            v.setTranslationX(0); v.setTranslationY(0); v.setScaleX(1f); v.setScaleY(1f);
-                        }
-                        uiMoveMode = false;
-                        prefs.edit().remove("ui_custom_layout").apply();
-                        uiLayout = new JSONObject();
-                        toast("Default layout restored");
-                    }
-                }).setNegativeButton("Close", null).show();
+        if (customizationOverlay != null) {
+            root.removeView(customizationOverlay); customizationOverlay = null; saveUiLayout(); return;
+        }
+        customizationOverlay = new FrameLayout(this);
+        customizationOverlay.setBackgroundColor(0xF20A111D);
+        LinearLayout editor = column(); editor.setPadding(dp(12), dp(8), dp(12), dp(8));
+        editor.addView(label("UI CUSTOMIZATION · UA-2.0.3", 13, accent, true));
+        ScrollView choices = new ScrollView(this); LinearLayout list = column();
+        for (String id : customizableViews.keySet()) {
+            list.addView(button(customizableTitles.get(id), () -> {
+                selectedCustomizationId = id; showUiEditorControls(editor);
+            }), new LinearLayout.LayoutParams(-1, dp(34)));
+        }
+        choices.addView(list); editor.addView(choices, new LinearLayout.LayoutParams(-1, dp(75)));
+        showUiEditorControls(editor);
+        LinearLayout footer = row();
+        footer.addView(button("Reset layout", () -> {
+            for (View v : customizableViews.values()) if (v != null) {
+                v.setTranslationX(0); v.setTranslationY(0); v.setScaleX(1f); v.setScaleY(1f);
+            }
+            prefs.edit().remove("ui_custom_layout").apply(); uiLayout = new JSONObject();
+            showUiCustomizationDialog(); toast("Default layout restored");
+        }), new LinearLayout.LayoutParams(0, dp(40), 1));
+        footer.addView(button("Save / Close", () -> showUiCustomizationDialog()), new LinearLayout.LayoutParams(0, dp(40), 1));
+        editor.addView(footer);
+        customizationOverlay.addView(editor);
+        root.addView(customizationOverlay, new FrameLayout.LayoutParams(-1, dp(300), Gravity.BOTTOM));
+    }
+
+    private void showUiEditorControls(LinearLayout editor) {
+        View old = editor.findViewWithTag("ui_editor_controls");
+        if (old != null) editor.removeView(old);
+        View target = customizableViews.get(selectedCustomizationId);
+        if (target == null) return;
+        LinearLayout controls = column(); controls.setTag("ui_editor_controls");
+        controls.addView(label("Selected: " + customizableTitles.get(selectedCustomizationId), 10, C_TEXT, true));
+        SeekBar x = new SeekBar(this); x.setMax(200); x.setProgress(100);
+        SeekBar y = new SeekBar(this); y.setMax(200); y.setProgress(100);
+        SeekBar size = new SeekBar(this); size.setMax(300);
+        size.setProgress(Math.max(0, Math.min(300, Math.round((target.getScaleX() - .5f) * 200))));
+        controls.addView(label("Horizontal position", 9, C_MUTED, false)); controls.addView(x);
+        controls.addView(label("Vertical position", 9, C_MUTED, false)); controls.addView(y);
+        controls.addView(label("Size · 50% to 200%", 9, C_MUTED, false)); controls.addView(size);
+        float[] accepted = {target.getTranslationX(), target.getTranslationY(), target.getScaleX()};
+        boolean[] ready = {false};
+        x.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar b,int p,boolean u) {
+                if(!ready[0])return; float tx=(p-100)*root.getWidth()/400f;
+                if(isUiPlacementValid(target,tx,target.getTranslationY(),target.getScaleX(),target.getScaleY())){target.setTranslationX(tx);accepted[0]=tx;}
+                else b.setProgress(Math.max(0,Math.min(200,Math.round(accepted[0]*400f/Math.max(1,root.getWidth())+100))));
+            }
+            public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){saveUiLayout();}
+        });
+        y.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar b,int p,boolean u){
+                if(!ready[0])return;float ty=(p-100)*root.getHeight()/400f;
+                if(isUiPlacementValid(target,target.getTranslationX(),ty,target.getScaleX(),target.getScaleY())){target.setTranslationY(ty);accepted[1]=ty;}
+                else b.setProgress(Math.max(0,Math.min(200,Math.round(accepted[1]*400f/Math.max(1,root.getHeight())+100))));
+            }
+            public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){saveUiLayout();}
+        });
+        size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar b,int p,boolean u){
+                if(!ready[0])return;float z=.5f+p/200f;
+                if(isUiPlacementValid(target,target.getTranslationX(),target.getTranslationY(),z,z)){target.setScaleX(z);target.setScaleY(z);accepted[2]=z;}
+                else b.setProgress(Math.max(0,Math.min(300,Math.round((accepted[2]-.5f)*200))));
+            }
+            public void onStartTrackingTouch(SeekBar b){} public void onStopTrackingTouch(SeekBar b){saveUiLayout();}
+        });
+        ready[0]=true;
+        editor.addView(controls,Math.max(1,editor.getChildCount()-1));
     }
 
     private void showUiResizePicker() {
@@ -984,11 +1041,9 @@ public class MainActivity extends Activity {
         cubeChoice.addView(label("WCA events are official competition categories. Brand and model names are community product examples, not WCA approvals. Scramble generation currently remains 3×3-specific.", 10, C_MUTED, false));
         content.addView(cubeChoice); addGap(content, 10);
 
-        LinearLayout orientation = panel(); orientation.addView(label("ORIENTATION", 11, C_MUTED, true));
-        LinearLayout orow = row();
-        orow.addView(button("Portrait", () -> { prefs.edit().putString("orientation", "portrait").apply(); applyOrientation(); toast("Portrait mode selected"); }), new LinearLayout.LayoutParams(0, dp(45), 1));
-        orow.addView(button("Landscape", () -> { prefs.edit().putString("orientation", "landscape").apply(); applyOrientation(); toast("Landscape mode selected"); }), new LinearLayout.LayoutParams(0, dp(45), 1));
-        orientation.addView(orow); content.addView(orientation); addGap(content, 10);
+        LinearLayout orientation = panel(); orientation.addView(label("LANDSCAPE-ONLY TIMER", 11, C_MUTED, true));
+        orientation.addView(label("Portrait mode has been removed. UA Timer stays in landscape.", 12, C_TEXT, false));
+        content.addView(orientation); addGap(content, 10);
 
         LinearLayout wallpaperPanel = panel(); wallpaperPanel.addView(label("WALLPAPER & BACKGROUND", 11, C_MUTED, true));
         LinearLayout colors = row();
@@ -1009,6 +1064,13 @@ public class MainActivity extends Activity {
             @Override public void onProgressChanged(SeekBar b, int value, boolean user) { wallpaperDim = value; if (wallpaperDimmer != null) wallpaperDimmer.setBackgroundColor(Color.argb(wallpaperDim, 0, 0, 0)); }
             @Override public void onStartTrackingTouch(SeekBar b) {}
             @Override public void onStopTrackingTouch(SeekBar b) { prefs.edit().putInt("wallpaper_dim", wallpaperDim).apply(); }
+        });
+        wallpaperPanel.addView(label("Video background blur · 0% to 50%", 11, C_MUTED, true));
+        SeekBar blurSeek = new SeekBar(this); blurSeek.setMax(50); blurSeek.setProgress(wallpaperBlurPercent); wallpaperPanel.addView(blurSeek);
+        blurSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar b, int value, boolean user) { wallpaperBlurPercent = value; applyVideoBlur(); }
+            @Override public void onStartTrackingTouch(SeekBar b) {}
+            @Override public void onStopTrackingTouch(SeekBar b) { prefs.edit().putInt("video_blur_percent", wallpaperBlurPercent).apply(); }
         });
         wallpaperPanel.addView(label("Video audio volume", 11, C_MUTED, true));
         SeekBar videoSeek = new SeekBar(this); videoSeek.setMax(100); videoSeek.setProgress((int)(videoVolume * 100)); wallpaperPanel.addView(videoSeek);
@@ -1076,9 +1138,12 @@ public class MainActivity extends Activity {
             }).setNegativeButton("Cancel", null).show();
     }
 
-    private void applyOrientation() {
-        String mode = prefs.getString("orientation", "portrait");
-        setRequestedOrientation("landscape".equals(mode) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+    private void applyOrientation() { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE); }
+
+    private void applyVideoBlur() {
+        if (videoWallpaper == null || android.os.Build.VERSION.SDK_INT < 31) return;
+        if (wallpaperBlurPercent <= 0) videoWallpaper.setRenderEffect(null);
+        else { float radius = dp(wallpaperBlurPercent * 0.32f); videoWallpaper.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)); }
     }
 
     private void applyWallpaper() {
@@ -1089,7 +1154,7 @@ public class MainActivity extends Activity {
         if (!videoUri.isEmpty()) {
             wallpaper.setImageDrawable(null); wallpaper.setBackgroundColor(Color.TRANSPARENT);
             try {
-                videoWallpaper.setOnPreparedListener(mp -> { activeVideoPlayer = mp; mp.setLooping(true); mp.setVolume(videoVolume, videoVolume); videoWallpaper.start(); });
+                videoWallpaper.setOnPreparedListener(mp -> { activeVideoPlayer = mp; mp.setLooping(true); mp.setVolume(videoVolume, videoVolume); applyVideoBlur(); videoWallpaper.start(); });
                 videoWallpaper.setVideoURI(Uri.parse(videoUri));
                 videoWallpaper.setOnErrorListener((mp, what, extra) -> { toast("Video wallpaper could not be played"); return true; });
             } catch (Exception e) { toast("Unable to load video wallpaper"); }
@@ -1127,13 +1192,27 @@ public class MainActivity extends Activity {
     }
 
     private void showQuizQuestion(String[][] quiz, int[] index, int[] score) {
-        if (index[0] >= quiz.length) { new android.app.AlertDialog.Builder(this).setTitle("Quiz complete").setMessage("Score: " + score[0] + "/" + quiz.length).setPositiveButton("Try again", (d,w) -> startNotationQuiz()).setNegativeButton("Close", null).show(); return; }
-        String[] q = quiz[index[0]];
-        String[] choices = {q[1], q[2], q[3]};
-        new android.app.AlertDialog.Builder(this).setTitle("Notation quiz · " + (index[0]+1) + "/" + quiz.length).setMessage(q[0]).setSingleChoiceItems(choices, -1, (dialog, which) -> {
-            if (which == Integer.parseInt(q[4])) score[0]++;
-            dialog.dismiss(); index[0]++; showQuizQuestion(quiz, index, score);
-        }).setNegativeButton("Cancel", null).show();
+        lastScreen=2; rebuildShell("Notation quiz",2);
+        ScrollView sc=scrollArea(); LinearLayout content=column(); sc.addView(content);
+        LinearLayout card=panel();
+        if(index[0]>=quiz.length){
+            card.addView(label("QUIZ COMPLETE",12,accent,true));
+            card.addView(label("Score: "+score[0]+"/"+quiz.length,30,C_TEXT,true));
+            card.addView(button("Try again",()->startNotationQuiz()));
+            card.addView(button("Back to algorithms",()->showAlgorithms()));
+        }else{
+            String[] q=quiz[index[0]];
+            card.addView(label("QUESTION "+(index[0]+1)+" / "+quiz.length,11,C_MUTED,true));
+            card.addView(label(q[0],20,C_TEXT,true));
+            String[] choices={q[1],q[2],q[3]};
+            for(int i=0;i<choices.length;i++){final int answer=i;card.addView(button(choices[i],()->{
+                if(answer==Integer.parseInt(q[4]))score[0]++;
+                index[0]++;showQuizQuestion(quiz,index,score);
+            }));}
+            card.addView(label("Correct so far: "+score[0],11,C_MUTED,false));
+            card.addView(button("Cancel quiz",()->showAlgorithms()));
+        }
+        content.addView(card); navBar(2);
     }
 
     @Override protected void onPause() { if (videoWallpaper != null && videoWallpaper.isPlaying()) videoWallpaper.pause(); super.onPause(); }
@@ -1294,7 +1373,7 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
             float w = getWidth(), mid = w / 2f, hh = getHeight(); split = mid;
-            float padWidth = w * 0.36f;
+            float padWidth = w * 0.31f;
             float gap = dpStatic(getContext(), 8);
             float leftRight = padWidth;
             float rightLeft = w - padWidth;
@@ -1327,7 +1406,7 @@ public class MainActivity extends Activity {
                     remainingPointers--; continue;
                 }
                 float x = event.getX(i);
-                float padWidth = getWidth() * 0.36f;
+                float padWidth = getWidth() * 0.31f;
                 if (x <= padWidth) left = true;
                 else if (x >= getWidth() - padWidth) right = true;
             }
