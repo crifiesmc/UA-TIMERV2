@@ -29,6 +29,7 @@ import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -179,6 +180,33 @@ public class MainActivity extends Activity {
         newScramble(false);
         showTimer();
         handler.post(ticker);
+    }
+
+    private boolean spaceKeyHeld = false;
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_SPACE) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (!spaceKeyHeld && event.getRepeatCount() == 0) {
+                    spaceKeyHeld = true;
+                    onTriggerArmed();
+                }
+                return true;
+            }
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (spaceKeyHeld) {
+                    spaceKeyHeld = false;
+                    onTriggerReleased();
+                }
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override protected void onPause() {
+        spaceKeyHeld = false;
+        super.onPause();
     }
 
     @Override protected void onDestroy() {
