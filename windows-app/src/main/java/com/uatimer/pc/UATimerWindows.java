@@ -60,7 +60,12 @@ public final class UATimerWindows {
         card.add(Box.createVerticalStrut(10)); card.add(next);
         card.add(Box.createVerticalStrut(10)); card.add(reset);
         card.add(Box.createVerticalStrut(18)); card.add(hint);
-        center.add(card);
+        JTabbedPane desktopTabs = new JTabbedPane();
+        desktopTabs.addTab("Timer", card);
+        desktopTabs.addTab("CFOP Algorithms", new AlgorithmLibraryPanel());
+        desktopTabs.setBackground(BG);
+        desktopTabs.setForeground(Color.WHITE);
+        center.add(desktopTabs);
         frame.add(center, BorderLayout.CENTER);
 
         history.setBackground(PANEL); history.setForeground(Color.WHITE);
