@@ -1,4 +1,4 @@
-name: UA Timer Android Build
+name: UA Timer V3 Builds
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ua-timer-android-${{ github.ref }}
+  group: ua-timer-v3-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -56,7 +56,7 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='com.uatimer.app' versionCode='4' versionName='UA-Timer V2.0.3 Portrait Removal + extras'"
+          echo "$BADGING" | grep -F "package: name='com.uatimer.app' versionCode='5' versionName='UA-Timer V3.0 Mobile'"
           echo "$BADGING" | head -n 1
           unzip -p "$APK" assets/algorithms.csv | awk -F'|' '
             $1 == "F2L" { f++ }
@@ -72,7 +72,43 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: UA-TIMERV2-UA-2.0.3-Portrait-Removal-extras
+          name: UA-TIMERV2-V3.0-Mobile
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build Windows desktop app
+        working-directory: windows-app
+        run: gradle --no-daemon clean build
+
+      - name: Package Windows application
+        working-directory: windows-app
+        shell: pwsh
+        run: |
+          jpackage --type app-image --name "UA Timer PC" --input build/libs --main-jar ua-timer-pc-3.0.0.jar --main-class com.uatimer.pc.UATimerWindows --dest build/package --win-menu --win-shortcut
+          Compress-Archive -Path "build/package/UA Timer PC" -DestinationPath "build/UA-Timer-V3.0-PC-Windows.zip" -Force
+
+      - name: Upload Windows PC app
+        uses: actions/upload-artifact@v4
+        with:
+          name: UA-TIMERV2-V3.0-PC-Windows
+          path: windows-app/build/UA-Timer-V3.0-PC-Windows.zip
           if-no-files-found: error
           retention-days: 30
