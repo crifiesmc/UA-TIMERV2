@@ -1576,30 +1576,35 @@ public class MainActivity extends Activity {
             paint.setStyle(Paint.Style.FILL); paint.setColor(0x33202E42);
             canvas.drawOval(w * 0.22f, h * 0.78f, w * 0.78f, h * 0.88f, paint);
             ArrayList<FacePoly> faces = new ArrayList<>();
+            int[][] normals = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
             for (Cubie cubie : model.cubies) {
-                for (Sticker sticker : cubie.stickers) {
-                    float[] bodyCenter = {cubie.x + sticker.nx * 0.500f, cubie.y + sticker.ny * 0.500f, cubie.z + sticker.nz * 0.500f};
-                    float[] stickerCenter = {cubie.x + sticker.nx * 0.507f, cubie.y + sticker.ny * 0.507f, cubie.z + sticker.nz * 0.507f};
-                    float[] u, v;
-                    if (sticker.nx != 0) { u = new float[]{0, 1, 0}; v = new float[]{0, 0, 1}; }
-                    else if (sticker.ny != 0) { u = new float[]{1, 0, 0}; v = new float[]{0, 0, 1}; }
-                    else { u = new float[]{1, 0, 0}; v = new float[]{0, 1, 0}; }
-                    float[][] bodyCorners = faceCorners(bodyCenter, u, v, 0.500f);
-                    float[][] stickerCorners = faceCorners(stickerCenter, u, v, 0.445f);
-                    int layerCoordinate = activeAxis == 0 ? cubie.x : (activeAxis == 1 ? cubie.y : cubie.z);
-                    boolean turning = frameTask != null && (activeAll || layerCoordinate == activeLayer || (activeWide && layerCoordinate == 0)) && Math.abs(activeAngle) > 0.0001f;
-                    if (turning) {
-                        for (int k = 0; k < 4; k++) {
-                            bodyCorners[k] = rotateAnimated(bodyCorners[k], activeAxis, activeAngle);
-                            stickerCorners[k] = rotateAnimated(stickerCorners[k], activeAxis, activeAngle);
-                        }
-                    }
+                int layerCoordinate = activeAxis == 0 ? cubie.x : (activeAxis == 1 ? cubie.y : cubie.z);
+                boolean turning = frameTask != null && (activeAll || layerCoordinate == activeLayer || (activeWide && layerCoordinate == 0)) && Math.abs(activeAngle) > 0.0001f;
+                for (int[] normal : normals) {
+                    float[] bodyCenter = {cubie.x + normal[0] * 0.500f, cubie.y + normal[1] * 0.500f, cubie.z + normal[2] * 0.500f};
+                    float[][] bodyCorners = faceCorners(bodyCenter,
+                            normal[0] != 0 ? new float[]{0,1,0} : new float[]{1,0,0},
+                            normal[2] != 0 ? new float[]{0,1,0} : new float[]{0,0,1}, 0.500f);
+                    if (normal[1] != 0) bodyCorners = faceCorners(bodyCenter, new float[]{1,0,0}, new float[]{0,0,1}, 0.500f);
+                    if (turning) for (int k = 0; k < 4; k++) bodyCorners[k] = rotateAnimated(bodyCorners[k], activeAxis, activeAngle);
                     addFacePoly(faces, bodyCorners, 0xFF080B10, turning, w, h);
-                    int stickerColor = (!f2lVisualization || isF2LTargetCubie(cubie)) ? sticker.color : 0xFF080B10;
-                    addFacePoly(faces, stickerCorners, stickerColor, turning, w, h);
+                    Sticker sticker = null;
+                    for (Sticker candidate : cubie.stickers) {
+                        if (candidate.nx == normal[0] && candidate.ny == normal[1] && candidate.nz == normal[2]) { sticker = candidate; break; }
+                    }
+                    if (sticker != null) {
+                        float[] stickerCenter = {cubie.x + normal[0] * 0.507f, cubie.y + normal[1] * 0.507f, cubie.z + normal[2] * 0.507f};
+                        float[][] stickerCorners = faceCorners(stickerCenter,
+                                normal[0] != 0 ? new float[]{0,1,0} : new float[]{1,0,0},
+                                normal[2] != 0 ? new float[]{0,1,0} : new float[]{0,0,1}, 0.445f);
+                        if (normal[1] != 0) stickerCorners = faceCorners(stickerCenter, new float[]{1,0,0}, new float[]{0,0,1}, 0.445f);
+                        if (turning) for (int k = 0; k < 4; k++) stickerCorners[k] = rotateAnimated(stickerCorners[k], activeAxis, activeAngle);
+                        int stickerColor = (!f2lVisualization || isF2LTargetCubie(cubie)) ? sticker.color : 0xFF080B10;
+                        addFacePoly(faces, stickerCorners, stickerColor, turning, w, h);
+                    }
                 }
             }
-            Collections.sort(faces, (a, b) -> Float.compare(b.depth, a.depth));
+
             paint.setStrokeJoin(Paint.Join.ROUND);
             for (FacePoly f : faces) {
                 Path path = new Path();
