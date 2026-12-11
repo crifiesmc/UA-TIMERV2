@@ -8,8 +8,8 @@ android {
         applicationId 'com.uatimer.app'
         minSdk 24
         targetSdk 35
-        versionCode 4
-        versionName 'UA-Timer V2.0.3 Portrait Removal + extras'
+        versionCode 5
+        versionName 'UA-Timer V3.0 Mobile'
     }
 
     compileOptions {
