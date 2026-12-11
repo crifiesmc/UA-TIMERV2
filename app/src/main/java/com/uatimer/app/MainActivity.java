@@ -14,6 +14,8 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -31,6 +33,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
@@ -74,7 +78,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private FrameLayout root;
     private ImageView wallpaper;
-    private VideoView videoWallpaper;
+    private TextureView videoWallpaper;
+    private Surface videoSurface;
+    private boolean videoPrepared = false;
     private View wallpaperDimmer;
     private int wallpaperDim = 42;
     private int wallpaperBlurPercent = 0;
@@ -136,7 +142,14 @@ public class MainActivity extends Activity {
         loadFavorites();
         loadAlgorithms();
         root = new FrameLayout(this);
-        videoWallpaper = new VideoView(this);
+        videoWallpaper = new TextureView(this);
+        videoWallpaper.setOpaque(false);
+        videoWallpaper.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) { startVideoWallpaper(surface); }
+            @Override public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int width, int height) { if (activeVideoPlayer != null) applyVideoTransform(activeVideoPlayer.getVideoWidth(), activeVideoPlayer.getVideoHeight()); }
+            @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) { releaseVideoPlayer(); return true; }
+            @Override public void onSurfaceTextureUpdated(SurfaceTexture surface) {}
+        });
         root.addView(videoWallpaper, new FrameLayout.LayoutParams(-1, -1));
         wallpaper = new ImageView(this);
         wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -171,7 +184,7 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         handler.removeCallbacks(ticker);
         handler.removeCallbacksAndMessages(null);
-        if (videoWallpaper != null) videoWallpaper.stopPlayback();
+        releaseVideoPlayer();
         if (toneGenerator != null) { toneGenerator.release(); toneGenerator = null; }
         super.onDestroy();
     }
@@ -1139,22 +1152,56 @@ public class MainActivity extends Activity {
 
     private void applyOrientation() { setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE); }
 
-    private void fitVideoWallpaper(int videoWidth, int videoHeight) {
-        if (videoWidth <= 0 || videoHeight <= 0 || root == null) return;
-        videoWallpaper.post(() -> {
-            int screenWidth = root.getWidth(), screenHeight = root.getHeight();
-            if (screenWidth <= 0 || screenHeight <= 0) return;
-            float videoRatio = videoWidth / (float) videoHeight;
-            float screenRatio = screenWidth / (float) screenHeight;
-            int width, height;
-            if (videoRatio > screenRatio) {
-                height = screenHeight; width = Math.round(height * videoRatio);
-            } else {
-                width = screenWidth; height = Math.round(width / videoRatio);
-            }
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(width, height, Gravity.CENTER);
-            videoWallpaper.setLayoutParams(lp);
-        });
+    private void startVideoWallpaper(SurfaceTexture texture) {
+        String uri = prefs.getString("video_uri", "");
+        if (uri.isEmpty() || texture == null) return;
+        releaseVideoPlayer();
+        try {
+            videoSurface = new Surface(texture);
+            MediaPlayer player = new MediaPlayer();
+            activeVideoPlayer = player;
+            player.setDataSource(this, Uri.parse(uri));
+            player.setSurface(videoSurface);
+            player.setLooping(true);
+            player.setVolume(videoVolume, videoVolume);
+            player.setOnPreparedListener(mp -> {
+                videoPrepared = true;
+                applyVideoTransform(mp.getVideoWidth(), mp.getVideoHeight());
+                applyVideoBlur();
+                if (!isFinishing()) mp.start();
+            });
+            player.setOnErrorListener((mp, what, extra) -> {
+                toast("Video wallpaper could not be played");
+                releaseVideoPlayer();
+                return true;
+            });
+            player.prepareAsync();
+        } catch (Exception e) {
+            releaseVideoPlayer();
+            toast("Unable to load video wallpaper");
+        }
+    }
+
+    private void releaseVideoPlayer() {
+        videoPrepared = false;
+        if (activeVideoPlayer != null) {
+            try { activeVideoPlayer.setOnPreparedListener(null); activeVideoPlayer.setOnErrorListener(null); activeVideoPlayer.release(); } catch (Exception ignored) {}
+            activeVideoPlayer = null;
+        }
+        if (videoSurface != null) { try { videoSurface.release(); } catch (Exception ignored) {} videoSurface = null; }
+    }
+
+    private void applyVideoTransform(int videoWidth, int videoHeight) {
+        if (videoWallpaper == null || videoWidth <= 0 || videoHeight <= 0) return;
+        int viewWidth = videoWallpaper.getWidth(), viewHeight = videoWallpaper.getHeight();
+        if (viewWidth <= 0 || viewHeight <= 0) return;
+        float scale = Math.max(viewWidth / (float)videoWidth, viewHeight / (float)videoHeight);
+        float dx = (viewWidth - videoWidth * scale) * 0.5f;
+        float dy = (viewHeight - videoHeight * scale) * 0.5f;
+        Matrix matrix = new Matrix();
+        matrix.setScale(scale, scale);
+        matrix.postTranslate(dx, dy);
+        videoWallpaper.setTransform(matrix);
     }
 
     private void applyVideoBlur() {
@@ -1170,14 +1217,11 @@ public class MainActivity extends Activity {
         String videoUri = prefs.getString("video_uri", "");
         if (!videoUri.isEmpty()) {
             wallpaper.setImageDrawable(null); wallpaper.setBackgroundColor(Color.TRANSPARENT);
-            try {
-                videoWallpaper.setOnPreparedListener(mp -> { activeVideoPlayer = mp; mp.setLooping(true); mp.setVolume(videoVolume, videoVolume); fitVideoWallpaper(mp.getVideoWidth(), mp.getVideoHeight()); applyVideoBlur(); videoWallpaper.start(); });
-                videoWallpaper.setVideoURI(Uri.parse(videoUri));
-                videoWallpaper.setOnErrorListener((mp, what, extra) -> { toast("Video wallpaper could not be played"); return true; });
-            } catch (Exception e) { toast("Unable to load video wallpaper"); }
+            videoWallpaper.setVisibility(View.VISIBLE);
+            if (videoWallpaper.isAvailable()) startVideoWallpaper(videoWallpaper.getSurfaceTexture());
         } else {
-            if (videoWallpaper != null) { videoWallpaper.stopPlayback(); videoWallpaper.setLayoutParams(new FrameLayout.LayoutParams(-1, -1)); }
-            activeVideoPlayer = null;
+            releaseVideoPlayer();
+            videoWallpaper.setVisibility(View.GONE);
             wallpaper.setBackgroundColor(colors[Math.max(0, Math.min(colors.length - 1, selectedBackground))]);
             String uri = prefs.getString("wallpaper_uri", "");
             if (uri.isEmpty()) wallpaper.setImageDrawable(null);
@@ -1232,8 +1276,8 @@ public class MainActivity extends Activity {
         content.addView(card); navBar(2);
     }
 
-    @Override protected void onPause() { if (videoWallpaper != null && videoWallpaper.isPlaying()) videoWallpaper.pause(); super.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (videoWallpaper != null && !prefs.getString("video_uri", "").isEmpty()) videoWallpaper.start(); }
+    @Override protected void onPause() { if (activeVideoPlayer != null && videoPrepared && activeVideoPlayer.isPlaying()) activeVideoPlayer.pause(); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (!prefs.getString("video_uri", "").isEmpty()) { if (activeVideoPlayer != null && videoPrepared) activeVideoPlayer.start(); else if (videoWallpaper != null && videoWallpaper.isAvailable()) startVideoWallpaper(videoWallpaper.getSurfaceTexture()); } }
 
     private void pickWallpaper() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
