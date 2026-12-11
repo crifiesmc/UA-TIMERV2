@@ -411,21 +411,20 @@ public class MainActivity extends Activity {
         });
         notationButtonHolder[0] = notationButton;
         notationButton.setTextSize(10);
-        centerClock.addView(notationButton, new LinearLayout.LayoutParams(-1, dp(30)));
+        centerClock.addView(notationButton, new LinearLayout.LayoutParams(-1, dp(27)));
         registerUiPart("notation_button", "Scramble notation toggle", notationButton);
-        centerClock.addView(notationText, new LinearLayout.LayoutParams(-1, dp(34)));
+        Button startSolveButton = button("Start Solve?", () -> beginInspection());
+        startSolveButton.setTextSize(11);
+        centerClock.addView(startSolveButton, new LinearLayout.LayoutParams(-1, dp(30)));
+        registerUiPart("start_solve", "Start Solve button", startSolveButton);
+        centerClock.addView(notationText, new LinearLayout.LayoutParams(-1, dp(28)));
         registerUiPart("notation_text", "Scramble notation text", notationText);
         FrameLayout.LayoutParams clockLp = new FrameLayout.LayoutParams(dp(210), -2, Gravity.CENTER);
         triggerStage.addView(centerClock, clockLp);
         registerUiPart("trigger_stage", "Dual trigger stage", triggerStage);
         registerUiPart("trigger_instructions", "Trigger instructions", instructions);
         landscapePage.addView(instructions, new LinearLayout.LayoutParams(-1, dp(24)));
-        landscapePage.addView(triggerStage, new LinearLayout.LayoutParams(-1, dp(128)));
-
-        Button startSolveButton = button("Start Solve?", () -> beginInspection());
-        right.addView(startSolveButton, new LinearLayout.LayoutParams(-1, dp(landscape ? 42 : 54)));
-        registerUiPart("start_solve", "Start Solve button", startSolveButton);
-        addGap(right, 8);
+        landscapePage.addView(triggerStage, new LinearLayout.LayoutParams(-1, dp(150)));
         LinearLayout actions = row();
         Button newScrambleButton = button("＋ New scramble", () -> { if (timerState == RUNNING) toast("Stop the current solve first"); else newScramble(false); });
         actions.addView(newScrambleButton, new LinearLayout.LayoutParams(0, dp(48), 1));
