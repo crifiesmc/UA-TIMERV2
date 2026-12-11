@@ -90,19 +90,32 @@ public final class UATimerWindows {
         return b;
     }
 
-    private void bindSpacebar() {
-        InputMap im = frame.getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
-        ActionMap am = frame.getRootPane().getActionMap();
-        im.put(KeyStroke.getKeyStroke("pressed SPACE"), "space-down");
-        im.put(KeyStroke.getKeyStroke("released SPACE"), "space-up");
-        am.put("space-down", new AbstractAction() {
-            public void actionPerformed(ActionEvent e) {
-                if (!spaceHeld) { spaceHeld = true; triggerDown(); }
+    private final KeyEventDispatcher spaceDispatcher = event -> {
+        if (event.getKeyCode() != KeyEvent.VK_SPACE) return false;
+        if (event.getID() == KeyEvent.KEY_PRESSED) {
+            if (!spaceHeld) {
+                spaceHeld = true;
+                triggerDown();
             }
-        });
-        am.put("space-up", new AbstractAction() {
-            public void actionPerformed(ActionEvent e) {
-                if (spaceHeld) { spaceHeld = false; triggerUp(); }
+            return true;
+        }
+        if (event.getID() == KeyEvent.KEY_RELEASED) {
+            if (spaceHeld) {
+                spaceHeld = false;
+                triggerUp();
+            }
+            return true;
+        }
+        return true;
+    };
+
+    private void bindSpacebar() {
+        KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                .addKeyEventDispatcher(spaceDispatcher);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowClosed(WindowEvent e) {
+                KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                        .removeKeyEventDispatcher(spaceDispatcher);
             }
         });
     }
